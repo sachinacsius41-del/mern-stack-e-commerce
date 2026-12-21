@@ -29,13 +29,29 @@ import reviewRoutes from './routes/reviewRoutes.js';
 
 const app = express();
 
+const allowedOrigins = [
+  'http://localhost:5173',
+  'https://mern-stack-e-commerce-cloth.vercel.app',
+  process.env.CLIENT_URL,
+].filter(Boolean);
+
 // Security
 app.use(helmet());
 
-app.use(cors({
-  origin: process.env.CLIENT_URL || 'http://localhost:5173',
-  credentials: true,
-}));
+// CORS
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow requests without Origin (e.g. server-to-server, health checks)
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+
+      return callback(new Error(`CORS blocked origin: ${origin}`));
+    },
+    credentials: true,
+  }),
+);
 
 app.use(cookieParser());
 
@@ -43,11 +59,10 @@ app.use(cookieParser());
 app.use('/api', apiLimiter);
 
 // Razorpay webhook must receive the raw request body.
-// Register it before express.json().
 app.post(
   '/api/payments/webhook',
   express.raw({ type: 'application/json' }),
-  handleRazorpayWebhook
+  handleRazorpayWebhook,
 );
 
 // Request body parsing
