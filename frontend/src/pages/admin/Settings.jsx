@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import api from '../../store/api/apiSlice';
+
 import {
   Store,
   Mail,
@@ -51,15 +52,26 @@ export default function Settings() {
       const { data } = await api.get('/settings');
 
       const settings =
+        data?.settings ||
         data?.data?.settings ||
         data?.data ||
-        data?.settings ||
         {};
 
-      setForm((current) => ({
-        ...current,
+      setForm({
+        ...initial,
         ...settings,
-      }));
+
+        // Map backend field to admin input.
+        announcement: settings.announcementText || '',
+
+        // Map backend shipping field names.
+        shippingFee: settings.shippingFee ?? settings.shippingCharge ?? 0,
+        freeShippingThreshold:
+          settings.freeShippingThreshold ?? 0,
+
+        storeEmail: settings.storeEmail || settings.supportEmail || '',
+        storePhone: settings.storePhone || settings.supportPhone || '',
+      });
     } catch (error) {
       toast.error(
         error.response?.data?.message || 'Could not load settings'
@@ -90,13 +102,18 @@ export default function Settings() {
       return;
     }
 
-    if (Number(form.shippingFee) < 0 ||
-        Number(form.freeShippingThreshold) < 0) {
+    if (
+      Number(form.shippingFee) < 0 ||
+      Number(form.freeShippingThreshold) < 0
+    ) {
       toast.error('Shipping amounts cannot be negative');
       return;
     }
 
-    if (Number(form.taxRate) < 0 || Number(form.taxRate) > 100) {
+    if (
+      Number(form.taxRate) < 0 ||
+      Number(form.taxRate) > 100
+    ) {
       toast.error('Tax rate must be between 0 and 100');
       return;
     }
@@ -105,18 +122,41 @@ export default function Settings() {
 
     try {
       const payload = {
-        ...form,
         storeName: form.storeName.trim(),
         storeEmail: form.storeEmail.trim(),
         storePhone: form.storePhone.trim(),
-        announcement: form.announcement.trim(),
-        shippingFee: Number(form.shippingFee),
+        currency: form.currency || 'INR',
+
+        // Backend StoreSettings model field names.
+        shippingCharge: Number(form.shippingFee),
         freeShippingThreshold: Number(form.freeShippingThreshold),
         taxRate: Number(form.taxRate),
+        announcementText: form.announcement.trim(),
       };
 
-      await api.patch('/settings', payload);
-      setForm(payload);
+      const { data } = await api.patch('/settings', payload);
+
+      const savedSettings =
+        data?.settings ||
+        data?.data?.settings ||
+        {};
+
+      setForm((current) => ({
+        ...current,
+        ...savedSettings,
+        announcement: savedSettings.announcementText ?? payload.announcementText,
+        shippingFee:
+          savedSettings.shippingCharge ?? payload.shippingCharge,
+        freeShippingThreshold:
+          savedSettings.freeShippingThreshold ??
+          payload.freeShippingThreshold,
+        taxRate: savedSettings.taxRate ?? payload.taxRate,
+        storeEmail:
+          savedSettings.storeEmail ?? payload.storeEmail,
+        storePhone:
+          savedSettings.storePhone ?? payload.storePhone,
+      }));
+
       toast.success('Settings saved successfully');
     } catch (error) {
       toast.error(
@@ -145,6 +185,7 @@ export default function Settings() {
 
   return (
     <div className="min-h-screen space-y-7 bg-[#f7f6f3] p-4 sm:p-6 lg:p-8">
+
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
@@ -175,7 +216,7 @@ export default function Settings() {
         </button>
       </div>
 
-      {/* Status banner */}
+      {/* Status */}
       <div className="flex flex-col justify-between gap-3 rounded-xl border border-[#e8dfd3] bg-[#f5eee6] p-4 sm:flex-row sm:items-center sm:px-5">
         <div className="flex items-center gap-3">
           <div className="rounded-lg bg-white p-2.5 text-[#a37547]">
@@ -199,7 +240,8 @@ export default function Settings() {
       </div>
 
       <form onSubmit={submit} className="space-y-6">
-        {/* Store identity */}
+
+        {/* Store Identity */}
         <section className="overflow-hidden rounded-xl border border-[#eae5dc] bg-white shadow-[0_3px_14px_rgba(41,35,31,0.035)]">
           <div className="flex items-center gap-3 border-b border-[#eee9e1] px-5 py-5 sm:px-6">
             <div className="rounded-lg bg-[#f5eee6] p-2.5 text-[#a37547]">
@@ -411,7 +453,8 @@ export default function Settings() {
                 {Number(form.taxRate || 0)}%
               </p>
               <p className="mt-1 text-xs text-[#969087]">
-                Example tax on ₹1,000: {formatCurrency(
+                Example tax on ₹1,000:{' '}
+                {formatCurrency(
                   (1000 * Number(form.taxRate || 0)) / 100
                 )}
               </p>
@@ -453,7 +496,6 @@ export default function Settings() {
               </span>
             </label>
 
-            {/* Preview */}
             <div>
               <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#969087]">
                 Announcement Preview
