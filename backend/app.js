@@ -29,6 +29,9 @@ import reviewRoutes from './routes/reviewRoutes.js';
 
 const app = express();
 
+// Trust Render reverse proxy for client IP detection.
+app.set('trust proxy', 1);
+
 const allowedOrigins = [
   'http://localhost:5173',
   'https://mern-stack-e-commerce-cloth.vercel.app',
@@ -42,7 +45,7 @@ app.use(helmet());
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow requests without Origin (e.g. server-to-server, health checks)
+      // Allow requests without Origin (server-to-server and health checks).
       if (!origin || allowedOrigins.includes(origin)) {
         return callback(null, true);
       }
@@ -55,10 +58,8 @@ app.use(
 
 app.use(cookieParser());
 
-// API rate limiting
-app.use('/api', apiLimiter);
-
 // Razorpay webhook must receive the raw request body.
+// Register before express.json().
 app.post(
   '/api/payments/webhook',
   express.raw({ type: 'application/json' }),
@@ -84,6 +85,9 @@ app.get('/api/health', (req, res) => {
     timestamp: new Date().toISOString(),
   });
 });
+
+// General API rate limiting
+app.use('/api', apiLimiter);
 
 // API routes
 app.use('/api/auth', authRoutes);

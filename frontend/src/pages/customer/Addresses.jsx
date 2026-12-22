@@ -14,6 +14,11 @@ import {
   MapPinned,
   ArrowRight,
   ShieldCheck,
+  Map,
+  PlusCircle,
+  LoaderCircle,
+  Sparkles,
+  ChevronRight,
 } from 'lucide-react';
 
 import api from '../../store/api/apiSlice';
@@ -41,40 +46,29 @@ const emptyForm = {
 };
 
 const fields = [
-  { name: 'fullName', label: 'Full name', required: true },
-  { name: 'phone', label: 'Mobile number', required: true },
-  { name: 'addressLine1', label: 'House / Flat / Street', required: true },
-  { name: 'addressLine2', label: 'Area / Locality' },
-  { name: 'landmark', label: 'Landmark' },
-  { name: 'city', label: 'City', required: true },
-  { name: 'state', label: 'State', required: true },
-  { name: 'postalCode', label: 'PIN code', required: true },
-  { name: 'country', label: 'Country', required: true },
+  { name: 'fullName', label: 'Full name', required: true, placeholder: 'Enter recipient name' },
+  { name: 'phone', label: 'Mobile number', required: true, placeholder: '10-digit mobile number' },
+  { name: 'addressLine1', label: 'House / Flat / Street', required: true, placeholder: 'House number, street name', wide: true },
+  { name: 'addressLine2', label: 'Area / Locality', placeholder: 'Area or locality', wide: true },
+  { name: 'landmark', label: 'Landmark', placeholder: 'Nearby landmark' },
+  { name: 'city', label: 'City', required: true, placeholder: 'Enter city' },
+  { name: 'state', label: 'State', required: true, placeholder: 'Enter state' },
+  { name: 'postalCode', label: 'PIN code', required: true, placeholder: '6-digit PIN code' },
+  { name: 'country', label: 'Country', required: true, placeholder: 'Enter country' },
 ];
 
 const getBannerList = (response) => {
-  if (Array.isArray(response?.data?.banners)) {
-    return response.data.banners;
-  }
-
-  if (Array.isArray(response?.banners)) {
-    return response.banners;
-  }
-
-  if (Array.isArray(response?.data)) {
-    return response.data;
-  }
-
+  if (Array.isArray(response?.data?.banners)) return response.data.banners;
+  if (Array.isArray(response?.banners)) return response.banners;
+  if (Array.isArray(response?.data)) return response.data;
   return [];
 };
 
 const getBannerImage = (banner) => {
-  if (typeof banner?.image === 'string') {
-    return banner.image;
-  }
+  if (typeof banner?.image === 'string') return banner.image.trim();
 
   if (banner?.image && typeof banner.image === 'object') {
-    return banner.image.url || '';
+    return banner.image.url || banner.image.secure_url || '';
   }
 
   return banner?.imageUrl || '';
@@ -100,17 +94,15 @@ function Addresses() {
         params: { position: 'addresses' },
       });
 
-      const bannerList = getBannerList(response);
-
-      const activeBanners = bannerList
+      const activeBanners = getBannerList(response)
         .filter(
           (item) =>
             item?.isActive !== false &&
-            getBannerImage(item).trim(),
+            getBannerImage(item)
         )
         .sort(
           (a, b) =>
-            Number(a.sortOrder || 0) - Number(b.sortOrder || 0),
+            Number(a.sortOrder || 0) - Number(b.sortOrder || 0)
         );
 
       setBanner(activeBanners[0] || null);
@@ -124,9 +116,7 @@ function Addresses() {
     dispatch(fetchAddresses());
     loadBanner();
 
-    const handleFocus = () => {
-      loadBanner();
-    };
+    const handleFocus = () => loadBanner();
 
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
@@ -153,14 +143,22 @@ function Addresses() {
   };
 
   const openNewForm = () => {
-    setForm({ ...emptyForm });
+    setForm({
+      ...emptyForm,
+      isDefault: addresses.length === 0,
+    });
+
     setEditingId(null);
     setShowForm(true);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    window.scrollTo({
+      top: 0,
+      behavior: 'smooth',
+    });
   };
 
   const closeForm = () => {
-    setForm({ ...emptyForm });
+    setForm(emptyForm);
     setEditingId(null);
     setShowForm(false);
   };
@@ -168,13 +166,21 @@ function Addresses() {
   const submit = async (event) => {
     event.preventDefault();
 
-    if (!/^\d{6}$/.test(form.postalCode.trim())) {
+    const phone = form.phone.trim();
+    const postalCode = form.postalCode.trim();
+
+    if (!/^[6-9]\d{9}$/.test(phone)) {
+      toast.error('Enter a valid 10-digit Indian mobile number.');
+      return;
+    }
+
+    if (!/^\d{6}$/.test(postalCode)) {
       toast.error('Enter a valid 6-digit Indian PIN code.');
       return;
     }
 
-    if (!/^[6-9]\d{9}$/.test(form.phone.trim())) {
-      toast.error('Enter a valid 10-digit mobile number.');
+    if (!form.fullName.trim() || !form.addressLine1.trim()) {
+      toast.error('Please complete all required fields.');
       return;
     }
 
@@ -184,13 +190,13 @@ function Addresses() {
       const addressData = {
         ...form,
         fullName: form.fullName.trim(),
-        phone: form.phone.trim(),
+        phone,
         addressLine1: form.addressLine1.trim(),
         addressLine2: form.addressLine2.trim(),
         landmark: form.landmark.trim(),
         city: form.city.trim(),
         state: form.state.trim(),
-        postalCode: form.postalCode.trim(),
+        postalCode,
         country: form.country.trim(),
         addressType: form.addressType,
       };
@@ -210,7 +216,7 @@ function Addresses() {
       }
 
       closeForm();
-      await dispatch(fetchAddresses());
+      await dispatch(fetchAddresses()).unwrap();
     } catch (error) {
       toast.error(
         typeof error === 'string'
@@ -239,7 +245,11 @@ function Addresses() {
 
     setEditingId(address._id);
     setShowForm(true);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    window.scrollTo({
+      top: 0,
+      behavior: 'smooth',
+    });
   };
 
   const remove = async (id) => {
@@ -251,10 +261,15 @@ function Addresses() {
 
     try {
       await dispatch(deleteAddress(id)).unwrap();
+      await dispatch(fetchAddresses()).unwrap();
+
       toast.success('Address deleted successfully.');
-      await dispatch(fetchAddresses());
     } catch (error) {
-      toast.error(error || 'Unable to delete address.');
+      toast.error(
+        typeof error === 'string'
+          ? error
+          : error?.message || 'Unable to delete address.'
+      );
     } finally {
       setActionId(null);
     }
@@ -266,41 +281,60 @@ function Addresses() {
     try {
       await dispatch(setDefaultAddress(id)).unwrap();
       await dispatch(fetchAddresses()).unwrap();
+
       toast.success('Default address updated.');
     } catch (error) {
-      toast.error(error || 'Unable to update default address.');
+      toast.error(
+        typeof error === 'string'
+          ? error
+          : error?.message || 'Unable to update default address.'
+      );
     } finally {
       setActionId(null);
     }
   };
 
   const typeIcon = (type) => {
-    if (type === 'home') return <Home size={17} />;
-    if (type === 'work') return <BriefcaseBusiness size={17} />;
-    return <MapPinned size={17} />;
+    if (type === 'home') return <Home size={19} />;
+    if (type === 'work') return <BriefcaseBusiness size={19} />;
+    return <MapPinned size={19} />;
   };
 
   const inputClass =
-    'w-full border border-[#e9e4dc] bg-[#faf9f6] px-4 py-3.5 text-sm text-[#29231f] outline-none transition placeholder:text-[#aaa39a] focus:border-[#a37547] focus:bg-white';
+    'w-full rounded-sm border border-[#e9e4dc] bg-[#faf9f6] px-4 py-3.5 text-sm text-[#29231f] outline-none transition duration-300 placeholder:text-[#aaa39a] focus:border-[#a37547] focus:bg-white focus:ring-2 focus:ring-[#a37547]/10';
 
-  const buttonClass =
-    'inline-flex items-center justify-center gap-2 bg-[#191816] px-6 py-3.5 text-[10px] font-semibold tracking-[0.16em] !text-white transition duration-300 hover:bg-[#a37547] hover:!text-white disabled:cursor-not-allowed disabled:opacity-50';
+  const primaryButton =
+    'inline-flex items-center justify-center gap-2.5 rounded-sm bg-[#191816] px-6 py-3.5 text-[10px] font-semibold tracking-[0.17em] text-white transition-all duration-300 hover:bg-[#a37547] disabled:cursor-not-allowed disabled:opacity-50';
+
+  const AddAddressButton = ({ label = 'ADD NEW ADDRESS' }) => (
+    <button
+      type="button"
+      onClick={openNewForm}
+      className={primaryButton}
+    >
+      <Plus size={15} />
+      {label}
+    </button>
+  );
 
   return (
     <main className="min-h-screen bg-[#f7f5f1] pb-20">
 
-      {/* DYNAMIC ADDRESSES BANNER */}
-      <div className="mx-auto w-full max-w-[1500px] px-4 pb-7 pt-7 sm:px-6 sm:pb-10 sm:pt-10 lg:px-10">
-        <div className="mb-6 flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.16em] text-[#999087]">
+      {/* PREMIUM PAGE HERO */}
+      <div className="mx-auto max-w-[1500px] px-4 pb-8 pt-6 sm:px-6 sm:pb-10 sm:pt-10 lg:px-10">
+
+        <div className="mb-6 flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.17em] text-[#999087]">
           <span>MAISON</span>
-          <span>/</span>
-          <span className="text-[#8f623b]">My Addresses</span>
+          <ChevronRight size={12} />
+          <span className="text-[#a37547]">My Account</span>
+          <ChevronRight size={12} />
+          <span className="text-[#a37547]">Addresses</span>
         </div>
 
-        <section className="relative mx-auto min-h-[340px] w-full max-w-[1420px] overflow-hidden rounded-2xl border border-[#e8e0d5] bg-[#191816] shadow-[0_18px_50px_rgba(37,31,25,0.10)] sm:min-h-[410px] lg:min-h-[470px]">
+        <section className="relative isolate min-h-[340px] overflow-hidden rounded-xl border border-[#e8e0d5] bg-[#191816] shadow-[0_18px_55px_rgba(37,31,25,0.12)] sm:min-h-[410px] lg:min-h-[450px]">
 
           {banner && getBannerImage(banner) && (
-            <picture className="absolute inset-0 block">
+            <picture className="absolute inset-0 -z-20 block">
               {banner.mobileImage && (
                 <source
                   media="(max-width: 767px)"
@@ -320,35 +354,33 @@ function Addresses() {
             </picture>
           )}
 
-          <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/40 to-black/10" />
+          <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#191816]/90 via-[#191816]/65 to-[#191816]/20" />
 
-          <div className="pointer-events-none absolute inset-3 rounded-xl border border-white/25 sm:inset-5" />
+          <div className="pointer-events-none absolute inset-3 rounded-lg border border-white/20 sm:inset-5" />
 
-          <div className="relative z-10 flex min-h-[340px] flex-col justify-center px-8 py-16 text-white sm:min-h-[410px] sm:px-14 lg:min-h-[470px] lg:px-20">
+          <div className="relative flex min-h-[340px] flex-col justify-center px-7 py-14 text-white sm:min-h-[410px] sm:px-14 lg:min-h-[450px] lg:px-20">
 
             <div className="mb-7 flex items-center gap-3">
-              <span className="h-px w-9 bg-[#d0a77c]" />
-
-              <span className="text-[9px] font-medium uppercase tracking-[0.45em] text-white/85 sm:text-[10px]">
+              <span className="h-px w-9 bg-[#c49a70]" />
+              <span className="text-[9px] font-medium uppercase tracking-[0.4em] text-white/80 sm:text-[10px]">
                 Your personal information
               </span>
             </div>
 
-            <h1 className="max-w-3xl font-serif text-5xl font-light leading-[1.08] tracking-wide sm:text-6xl lg:text-8xl">
+            <h1 className="max-w-3xl font-serif text-5xl font-light leading-[1.08] tracking-wide sm:text-6xl lg:text-7xl">
               {banner?.title?.trim() || 'My Addresses'}
             </h1>
 
             <div className="my-7 h-px w-16 bg-[#c49a70]" />
 
-            <p className="max-w-xl text-sm leading-7 text-white/85 sm:text-base">
+            <p className="max-w-xl text-sm leading-7 text-white/80 sm:text-base">
               {banner?.subtitle?.trim() ||
-                'Manage your saved delivery addresses with ease. Keep your delivery details organised for a smoother shopping experience.'}
+                'Your destinations, thoughtfully organised. Manage your saved delivery locations for a seamless shopping experience.'}
             </p>
 
-            <div className="mt-9 flex items-center gap-3">
-              <span className="h-px w-7 bg-white/60" />
-
-              <span className="text-[9px] font-medium uppercase tracking-[0.3em] text-white/85">
+            <div className="mt-8 flex items-center gap-3">
+              <Sparkles size={14} className="text-[#d0a77c]" />
+              <span className="text-[9px] font-medium uppercase tracking-[0.28em] text-white/80">
                 YOUR DETAILS. YOUR MAISON.
               </span>
             </div>
@@ -356,12 +388,14 @@ function Addresses() {
         </section>
       </div>
 
-      <div className="mx-auto max-w-7xl px-5 pt-10 md:px-8 md:pt-14">
+      {/* MAIN CONTENT */}
+      <div className="mx-auto max-w-7xl px-4 pt-7 sm:px-6 md:px-8 md:pt-10">
 
         {/* PAGE HEADING */}
-        <div className="mb-10 flex flex-wrap items-end justify-between gap-5">
+        <div className="mb-9 flex flex-col justify-between gap-6 border-b border-[#e4ded5] pb-8 sm:flex-row sm:items-end">
+
           <div>
-            <p className="mb-3 text-[10px] font-semibold tracking-[0.35em] text-[#a37547]">
+            <p className="mb-3 text-[10px] font-semibold tracking-[0.32em] text-[#a37547]">
               PERSONAL INFORMATION
             </p>
 
@@ -369,69 +403,80 @@ function Addresses() {
               Saved Locations
             </h2>
 
-            <p className="mt-3 text-sm text-[#817b73]">
-              Manage your saved delivery addresses with ease.
+            <p className="mt-3 max-w-lg text-sm leading-6 text-[#817b73]">
+              Keep your delivery details organised and ready for your next order.
             </p>
 
-            <div className="mt-5 flex items-center gap-2 text-[10px] tracking-wider text-[#8a837a]">
+            <div className="mt-5 flex items-center gap-2 text-[9px] font-semibold tracking-[0.15em] text-[#8a837a]">
               <ShieldCheck size={15} className="text-[#a37547]" />
               YOUR ADDRESS DETAILS ARE SECURE
             </div>
           </div>
 
           {!showForm && (
-            <button
-              type="button"
-              onClick={openNewForm}
-              className={buttonClass}
-            >
-              <Plus size={15} />
-              ADD NEW ADDRESS
-            </button>
+            <div className="flex flex-wrap items-center gap-3">
+              {addresses.length > 0 && (
+                <span className="text-[10px] tracking-wider text-[#8a837a]">
+                  {addresses.length} SAVED
+                </span>
+              )}
+
+              <AddAddressButton />
+            </div>
           )}
         </div>
 
         {/* ADDRESS FORM */}
         {showForm && (
-          <section className="mb-10 border border-[#e9e4dc] bg-white p-5 shadow-sm md:p-8">
-            <div className="mb-8 flex items-center justify-between gap-4 border-b border-[#eee9e1] pb-6">
-              <div>
-                <p className="mb-2 text-[10px] font-semibold tracking-[0.25em] text-[#a37547]">
-                  {editingId ? 'UPDATE DETAILS' : 'NEW DELIVERY LOCATION'}
-                </p>
+          <section
+            id="address-form"
+            className="mb-10 overflow-hidden rounded-sm border border-[#e9e4dc] bg-white shadow-[0_12px_40px_rgba(37,31,25,0.06)]"
+          >
+            <div className="flex items-center justify-between gap-4 border-b border-[#eee9e1] bg-[#fcfbf9] px-5 py-6 sm:px-8">
 
-                <h2 className="font-serif text-2xl text-[#191816] md:text-3xl">
+              <div>
+                <div className="mb-2 flex items-center gap-2 text-[9px] font-semibold tracking-[0.25em] text-[#a37547]">
+                  <MapPin size={13} />
+                  {editingId ? 'UPDATE YOUR DETAILS' : 'NEW DELIVERY LOCATION'}
+                </div>
+
+                <h2 className="font-serif text-2xl text-[#191816] sm:text-3xl">
                   {editingId ? 'Edit Address' : 'Add a New Address'}
                 </h2>
 
                 <p className="mt-2 text-xs text-[#8a837a]">
-                  Please provide accurate delivery information.
+                  Enter your complete delivery information below.
                 </p>
               </div>
 
               <button
                 type="button"
                 onClick={closeForm}
-                aria-label="Close form"
-                className="flex h-9 w-9 items-center justify-center border border-[#e9e4dc] text-[#77716a] transition hover:border-[#a37547] hover:text-[#a37547]"
+                aria-label="Close address form"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#e9e4dc] text-[#77716a] transition hover:border-[#a37547] hover:bg-[#f7f5f1] hover:text-[#a37547]"
               >
                 <X size={17} />
               </button>
             </div>
 
-            <form onSubmit={submit}>
+            <form onSubmit={submit} className="p-5 sm:p-8">
+
+              <div className="mb-6 flex items-center gap-2 text-[10px] font-semibold tracking-[0.18em] text-[#655e56]">
+                <span className="h-5 w-1 bg-[#a37547]" />
+                ADDRESS INFORMATION
+              </div>
+
               <div className="grid gap-x-5 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+
                 {fields.map((field) => (
                   <div
                     key={field.name}
-                    className={
-                      field.name === 'addressLine1' ||
-                      field.name === 'addressLine2'
-                        ? 'sm:col-span-2'
-                        : ''
-                    }
+                    className={field.wide ? 'sm:col-span-2' : ''}
                   >
-                    <label className="mb-2 block text-[10px] font-semibold tracking-[0.12em] text-[#655e56]">
+                    <label
+                      htmlFor={field.name}
+                      className="mb-2 block text-[9px] font-semibold tracking-[0.13em] text-[#655e56]"
+                    >
                       {field.label.toUpperCase()}
                       {field.required && (
                         <span className="ml-1 text-[#a37547]">*</span>
@@ -439,28 +484,46 @@ function Addresses() {
                     </label>
 
                     <input
+                      id={field.name}
                       name={field.name}
+                      type="text"
                       value={form[field.name]}
                       onChange={change}
                       required={Boolean(field.required)}
-                      maxLength={field.name === 'postalCode' ? 6 : 120}
+                      maxLength={
+                        field.name === 'postalCode' ? 6 : 120
+                      }
                       inputMode={
                         ['phone', 'postalCode'].includes(field.name)
                           ? 'numeric'
                           : 'text'
                       }
+                      autoComplete={
+                        field.name === 'fullName' ? 'name' :
+                        field.name === 'phone' ? 'tel' :
+                        field.name === 'postalCode' ? 'postal-code' :
+                        'off'
+                      }
                       className={inputClass}
-                      placeholder={`Enter ${field.label.toLowerCase()}`}
+                      placeholder={
+                        field.placeholder ||
+                        `Enter ${field.label.toLowerCase()}`
+                      }
                     />
                   </div>
                 ))}
 
+                {/* ADDRESS TYPE */}
                 <div>
-                  <label className="mb-2 block text-[10px] font-semibold tracking-[0.12em] text-[#655e56]">
+                  <label
+                    htmlFor="addressType"
+                    className="mb-2 block text-[9px] font-semibold tracking-[0.13em] text-[#655e56]"
+                  >
                     ADDRESS TYPE
                   </label>
 
                   <select
+                    id="addressType"
                     name="addressType"
                     value={form.addressType}
                     onChange={change}
@@ -472,7 +535,28 @@ function Addresses() {
                   </select>
                 </div>
 
-                <label className="flex cursor-pointer items-center gap-3 self-center text-xs text-[#655e56]">
+              </div>
+
+              {/* DEFAULT ADDRESS */}
+              <div className="mt-7 flex flex-col justify-between gap-4 border border-[#eee9e1] bg-[#faf9f6] p-4 sm:flex-row sm:items-center sm:p-5">
+
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center bg-[#f1e9df] text-[#a37547]">
+                    <MapPinned size={18} />
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-semibold text-[#29231f]">
+                      Default delivery address
+                    </p>
+
+                    <p className="mt-1 text-[11px] leading-5 text-[#817b73]">
+                      Use this address as your preferred delivery location.
+                    </p>
+                  </div>
+                </div>
+
+                <label className="flex cursor-pointer items-center gap-3 text-xs text-[#655e56]">
                   <input
                     type="checkbox"
                     name="isDefault"
@@ -480,24 +564,37 @@ function Addresses() {
                     onChange={change}
                     className="h-4 w-4 accent-[#a37547]"
                   />
-                  Set as default address
+                  Set as default
                 </label>
               </div>
 
-              <div className="mt-9 flex flex-wrap gap-3 border-t border-[#eee9e1] pt-6">
+              {/* FORM ACTIONS */}
+              <div className="mt-8 flex flex-wrap gap-3 border-t border-[#eee9e1] pt-6">
+
                 <button
                   type="submit"
                   disabled={saving}
-                  className={buttonClass}
+                  className={primaryButton}
                 >
-                  {saving ? 'SAVING...' : 'SAVE ADDRESS'}
-                  {!saving && <ArrowRight size={14} />}
+                  {saving ? (
+                    <>
+                      <LoaderCircle size={15} className="animate-spin" />
+                      SAVING...
+                    </>
+                  ) : (
+                    <>
+                      <Check size={15} />
+                      {editingId ? 'UPDATE ADDRESS' : 'SAVE ADDRESS'}
+                      <ArrowRight size={14} />
+                    </>
+                  )}
                 </button>
 
                 <button
                   type="button"
                   onClick={closeForm}
-                  className="border border-[#e9e4dc] px-7 py-3.5 text-[10px] font-semibold tracking-[0.16em] text-[#655e56] transition hover:border-[#a37547] hover:bg-[#f7f5f1]"
+                  disabled={saving}
+                  className="inline-flex items-center justify-center gap-2 border border-[#e9e4dc] px-6 py-3.5 text-[10px] font-semibold tracking-[0.16em] text-[#655e56] transition hover:border-[#a37547] hover:bg-[#f7f5f1] disabled:opacity-50"
                 >
                   CANCEL
                 </button>
@@ -506,161 +603,238 @@ function Addresses() {
           </section>
         )}
 
-        {/* ADDRESS LIST HEADING */}
-        <div className="mb-5 flex items-center justify-between border-b border-[#e4ded5] pb-4">
+        {/* SAVED ADDRESS SECTION */}
+        <div className="mb-6 flex flex-col justify-between gap-4 border-b border-[#e4ded5] pb-5 sm:flex-row sm:items-center">
+
           <div>
-            <h2 className="font-serif text-2xl text-[#191816]">
-              Saved Addresses
+            <h2 className="font-serif text-2xl text-[#191816] sm:text-3xl">
+              Your Addresses
             </h2>
 
-            <p className="mt-1 text-xs text-[#8a837a]">
-              {addresses.length}{' '}
-              {addresses.length === 1 ? 'address' : 'addresses'} saved
+            <p className="mt-2 text-xs text-[#8a837a]">
+              {addresses.length === 0
+                ? 'No delivery addresses saved yet.'
+                : `${addresses.length} ${addresses.length === 1 ? 'address' : 'addresses'} available for your orders.`}
             </p>
           </div>
 
-          <MapPin size={20} className="text-[#a37547]" />
+          <div className="flex items-center gap-2 text-[10px] font-medium tracking-wider text-[#a37547]">
+            <Map size={15} />
+            DELIVERY LOCATIONS
+          </div>
         </div>
 
         {/* LOADING */}
         {loading ? (
-          <div className="border border-[#e9e4dc] bg-white py-20 text-center">
-            <div className="mx-auto h-7 w-7 animate-spin rounded-full border-2 border-[#e9e4dc] border-t-[#a37547]" />
+          <div className="rounded-sm border border-[#e9e4dc] bg-white py-20 text-center">
+            <LoaderCircle
+              size={30}
+              className="mx-auto animate-spin text-[#a37547]"
+            />
 
-            <p className="mt-4 text-xs tracking-wider text-[#817b73]">
+            <p className="mt-4 text-[10px] font-medium tracking-[0.18em] text-[#817b73]">
               LOADING YOUR ADDRESSES...
             </p>
           </div>
         ) : addresses.length > 0 ? (
-          <div className="grid gap-5 md:grid-cols-2">
-            {addresses.map((address) => (
-              <article
-                key={address._id}
-                className={`group border bg-white p-5 transition duration-300 hover:-translate-y-1 hover:shadow-lg md:p-7 ${
-                  address.isDefault
-                    ? 'border-[#c9a984]'
-                    : 'border-[#e9e4dc] hover:border-[#c9a984]'
-                }`}
-              >
-                {/* CARD TOP */}
-                <div className="flex items-center justify-between gap-3">
+
+          <>
+            {/* ADDRESS CARDS */}
+            <div className="grid gap-5 md:grid-cols-2">
+
+              {addresses.map((address) => (
+                <article
+                  key={address._id}
+                  className={`group relative overflow-hidden rounded-sm border bg-white p-5 shadow-[0_5px_22px_rgba(37,31,25,0.035)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_14px_35px_rgba(37,31,25,0.09)] sm:p-7 ${
+                    address.isDefault
+                      ? 'border-[#c9a984]'
+                      : 'border-[#e9e4dc] hover:border-[#c9a984]'
+                  }`}
+                >
+
+                  {address.isDefault && (
+                    <div className="absolute right-0 top-0 h-20 w-20 overflow-hidden">
+                      <div className="absolute right-[-31px] top-[13px] w-[110px] rotate-45 bg-[#a37547] py-1.5 text-center text-[8px] font-semibold tracking-wider text-white">
+                        DEFAULT
+                      </div>
+                    </div>
+                  )}
+
+                  {/* CARD HEADER */}
                   <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center bg-[#f7f5f1] text-[#a37547]">
+
+                    <div className="flex h-12 w-12 items-center justify-center bg-[#f7f5f1] text-[#a37547] transition duration-300 group-hover:bg-[#f1e9df]">
                       {typeIcon(address.addressType)}
                     </div>
 
                     <div>
-                      <p className="text-[10px] font-semibold tracking-[0.16em] text-[#8a837a]">
-                        ADDRESS TYPE
+                      <p className="text-[9px] font-semibold tracking-[0.18em] text-[#8a837a]">
+                        SAVED LOCATION
                       </p>
 
-                      <p className="mt-1 text-xs font-semibold capitalize text-[#29231f]">
-                        {address.addressType || 'home'}
+                      <p className="mt-1 text-sm font-semibold capitalize text-[#29231f]">
+                        {address.addressType || 'Home'} Address
                       </p>
                     </div>
                   </div>
 
-                  {address.isDefault && (
-                    <span className="flex items-center gap-1.5 bg-[#f4eee6] px-3 py-2 text-[9px] font-semibold tracking-wider text-[#a37547]">
-                      <Check size={12} />
-                      DEFAULT
-                    </span>
-                  )}
-                </div>
+                  {/* CARD DETAILS */}
+                  <div className="mt-7 border-t border-[#eee9e1] pt-6">
 
-                {/* CARD DETAILS */}
-                <div className="mt-7">
-                  <h3 className="font-serif text-xl text-[#191816]">
-                    {address.fullName}
-                  </h3>
+                    <h3 className="font-serif text-2xl text-[#191816]">
+                      {address.fullName}
+                    </h3>
 
-                  <p className="mt-3 text-xs leading-6 text-[#817b73]">
-                    {address.addressLine1}
-                    {address.addressLine2 && `, ${address.addressLine2}`}
-                    {address.landmark && `, Near ${address.landmark}`}
-                    {`, ${address.city}, ${address.state} - ${address.postalCode}, ${address.country}`}
-                  </p>
+                    <div className="mt-4 flex items-start gap-3">
+                      <MapPin
+                        size={16}
+                        className="mt-1 shrink-0 text-[#a37547]"
+                      />
 
-                  <p className="mt-3 text-xs font-semibold tracking-wide text-[#29231f]">
-                    {address.phone}
-                  </p>
-                </div>
+                      <p className="text-xs leading-6 text-[#817b73]">
+                        {address.addressLine1}
+                        {address.addressLine2 && `, ${address.addressLine2}`}
+                        {address.landmark && `, Near ${address.landmark}`}
+                        {`, ${address.city}, ${address.state} - ${address.postalCode}, ${address.country}`}
+                      </p>
+                    </div>
 
-                {/* ACTIONS */}
-                <div className="mt-7 flex flex-wrap items-center gap-4 border-t border-[#eee9e1] pt-5">
-                  <button
-                    type="button"
-                    onClick={() => edit(address)}
-                    className="flex items-center gap-2 text-[10px] font-semibold tracking-wider text-[#655e56] transition hover:text-[#a37547]"
-                  >
-                    <Pencil size={13} />
-                    EDIT
-                  </button>
+                    <div className="mt-4 flex items-center gap-3">
+                      <div className="flex h-8 w-8 items-center justify-center bg-[#f7f5f1] text-[#a37547]">
+                        <MapPin size={14} />
+                      </div>
 
-                  <button
-                    type="button"
-                    onClick={() => remove(address._id)}
-                    disabled={actionId === address._id}
-                    className="flex items-center gap-2 text-[10px] font-semibold tracking-wider text-[#655e56] transition hover:text-red-600 disabled:opacity-50"
-                  >
-                    <Trash2 size={13} />
-                    DELETE
-                  </button>
+                      <p className="text-xs font-semibold tracking-wide text-[#29231f]">
+                        {address.phone}
+                      </p>
+                    </div>
+                  </div>
 
-                  {!address.isDefault && (
+                  {/* CARD ACTIONS */}
+                  <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-4 border-t border-[#eee9e1] pt-5">
+
                     <button
                       type="button"
-                      onClick={() => makeDefault(address._id)}
-                      disabled={actionId === address._id}
-                      className="ml-auto flex items-center gap-2 text-[10px] font-semibold tracking-wider text-[#a37547] transition hover:text-[#191816] disabled:opacity-50"
+                      onClick={() => edit(address)}
+                      className="flex items-center gap-2 text-[9px] font-semibold tracking-[0.14em] text-[#655e56] transition hover:text-[#a37547]"
                     >
-                      <MapPin size={13} />
-                      MAKE DEFAULT
+                      <Pencil size={13} />
+                      EDIT
                     </button>
-                  )}
+
+                    <button
+                      type="button"
+                      onClick={() => remove(address._id)}
+                      disabled={actionId === address._id}
+                      className="flex items-center gap-2 text-[9px] font-semibold tracking-[0.14em] text-[#655e56] transition hover:text-red-600 disabled:opacity-50"
+                    >
+                      {actionId === address._id ? (
+                        <LoaderCircle size={13} className="animate-spin" />
+                      ) : (
+                        <Trash2 size={13} />
+                      )}
+                      DELETE
+                    </button>
+
+                    {!address.isDefault && (
+                      <button
+                        type="button"
+                        onClick={() => makeDefault(address._id)}
+                        disabled={actionId === address._id}
+                        className="ml-auto flex items-center gap-2 text-[9px] font-semibold tracking-[0.12em] text-[#a37547] transition hover:text-[#191816] disabled:opacity-50"
+                      >
+                        <Check size={13} />
+                        MAKE DEFAULT
+                      </button>
+                    )}
+
+                    {address.isDefault && (
+                      <span className="ml-auto flex items-center gap-1.5 text-[9px] font-semibold tracking-wider text-[#a37547]">
+                        <ShieldCheck size={13} />
+                        PREFERRED ADDRESS
+                      </span>
+                    )}
+                  </div>
+                </article>
+              ))}
+
+            </div>
+
+            {/* ADD ANOTHER ADDRESS */}
+            {!showForm && (
+              <section className="mt-8 flex flex-col items-center justify-center rounded-sm border border-dashed border-[#d8cfc3] bg-white px-5 py-10 text-center transition hover:border-[#a37547]">
+
+                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#f7f5f1] text-[#a37547]">
+                  <PlusCircle size={25} />
                 </div>
-              </article>
-            ))}
-          </div>
+
+                <h3 className="mt-5 font-serif text-2xl text-[#191816]">
+                  Need Another Delivery Address?
+                </h3>
+
+                <p className="mt-2 max-w-md text-xs leading-6 text-[#817b73]">
+                  Add another location for your home, office or anywhere you
+                  would like your MAISON orders delivered.
+                </p>
+
+                <div className="mt-6">
+                  <AddAddressButton label="ADD ANOTHER ADDRESS" />
+                </div>
+              </section>
+            )}
+          </>
+
         ) : (
-          <div className="border border-dashed border-[#d8cfc3] bg-white px-5 py-20 text-center">
+
+          /* EMPTY STATE */
+          <section className="rounded-sm border border-dashed border-[#d8cfc3] bg-white px-5 py-16 text-center sm:py-20">
+
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#f7f5f1] text-[#a37547]">
               <MapPinned size={28} />
             </div>
 
-            <h2 className="mt-6 font-serif text-2xl text-[#191816]">
+            <p className="mt-6 text-[9px] font-semibold tracking-[0.25em] text-[#a37547]">
+              YOUR DELIVERY LOCATIONS
+            </p>
+
+            <h2 className="mt-3 font-serif text-3xl text-[#191816]">
               No Saved Addresses
             </h2>
 
-            <p className="mx-auto mt-2 max-w-sm text-xs leading-6 text-[#817b73]">
-              You haven't added a delivery address yet. Add your first address
-              to enjoy a smoother checkout experience.
+            <p className="mx-auto mt-3 max-w-sm text-xs leading-6 text-[#817b73]">
+              You haven't added a delivery address yet. Save your first
+              address for a smoother and faster checkout experience.
             </p>
 
             {!showForm && (
-              <button
-                type="button"
-                onClick={openNewForm}
-                className={`${buttonClass} mt-7`}
-              >
-                <Plus size={15} />
-                ADD YOUR FIRST ADDRESS
-              </button>
+              <div className="mt-7">
+                <AddAddressButton label="ADD YOUR FIRST ADDRESS" />
+              </div>
             )}
-          </div>
+          </section>
         )}
 
-        {/* BOTTOM NOTE */}
+        {/* SECURITY NOTE */}
         {addresses.length > 0 && (
-          <div className="mt-8 flex items-center gap-3 border border-[#e9e4dc] bg-white p-5">
-            <ShieldCheck size={20} className="shrink-0 text-[#a37547]" />
+          <div className="mt-9 flex items-start gap-4 rounded-sm border border-[#e9e4dc] bg-white p-5 sm:items-center sm:p-6">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center bg-[#f7f5f1] text-[#a37547]">
+              <ShieldCheck size={21} />
+            </div>
 
-            <p className="text-[11px] leading-5 text-[#817b73]">
-              Your saved addresses are securely associated with your account.
-              You can update or change your default delivery address anytime.
-            </p>
+            <div>
+              <p className="text-xs font-semibold tracking-wide text-[#29231f]">
+                Your information is protected
+              </p>
+
+              <p className="mt-1 text-[11px] leading-5 text-[#817b73]">
+                Your saved addresses are securely associated with your
+                account. You can edit, delete or change your preferred
+                delivery address anytime.
+              </p>
+            </div>
           </div>
         )}
+
       </div>
     </main>
   );

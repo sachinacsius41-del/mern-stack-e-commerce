@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Search,
   X,
@@ -13,11 +13,17 @@ import toast from 'react-hot-toast';
 import ProductGrid from '../../components/product/ProductGrid';
 import ProductFilters from '../../components/product/ProductFilters';
 import Pagination from '../../components/common/Pagination';
+import MiniCart from '../../components/cart/MiniCart';
 import useDebounce from '../../hooks/useDebounce';
 
 import { fetchProducts } from '../../store/slices/productSlice';
 import { fetchCategories } from '../../store/slices/categorySlice';
-import { addCartItem } from '../../store/slices/cartSlice';
+import {
+  addCartItem,
+  fetchCart,
+  updateCartItem,
+} from '../../store/slices/cartSlice';
+
 import {
   addWishlistItem,
   removeWishlistItem,
@@ -25,8 +31,70 @@ import {
 
 import bannerService from '../../services/bannerService';
 
+function getImageUrl(value) {
+  if (typeof value === 'string') return value;
+  if (value && typeof value === 'object') {
+    return value.url || value.secure_url || '';
+  }
+  return '';
+}
+
+function getProductImage(product) {
+  if (!product) return '';
+
+  const images = Array.isArray(product.images)
+    ? product.images
+    : [];
+
+  const firstImage = images[0];
+
+  return (
+    getImageUrl(firstImage) ||
+    getImageUrl(product.image) ||
+    getImageUrl(product.imageUrl) ||
+    getImageUrl(product.thumbnail) ||
+    ''
+  );
+}
+
+function getCartItems(response) {
+  const candidates = [
+    response?.cart?.items,
+    response?.data?.cart?.items,
+    response?.data?.data?.cart?.items,
+    response?.data?.items,
+    response?.items,
+    response?.cartItems,
+  ];
+
+  return candidates.find(Array.isArray) || [];
+}
+
+function getCartProductId(item) {
+  const product = item?.product || item?.productId;
+
+  if (product && typeof product === 'object') {
+    return String(product._id || product.id || '');
+  }
+
+  return String(product || '');
+}
+
+function getCartProduct(item) {
+  if (item?.product && typeof item.product === 'object') {
+    return item.product;
+  }
+
+  if (item?.productId && typeof item.productId === 'object') {
+    return item.productId;
+  }
+
+  return {};
+}
+
 function Shop() {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const { products = [], loading, pagination } = useSelector(
@@ -62,6 +130,11 @@ function Shop() {
 
   const [sort, setSort] = useState('newest');
   const [page, setPage] = useState(1);
+
+  // Mini cart
+  const [miniCart, setMiniCart] = useState(null);
+  const [addingProductId, setAddingProductId] = useState('');
+  const [updatingMiniCart, setUpdatingMiniCart] = useState(false);
 
   const debouncedSearch = useDebounce(search, 450);
 
@@ -251,23 +324,141 @@ function Shop() {
     setPage(1);
   };
 
+  // Add product and open mini cart
   const handleAddToCart = async (product) => {
     if (!isAuthenticated) {
       toast.error('Please login to add products to your bag.');
       return;
     }
 
+    const productId = String(product?._id || product?.id || '');
+
+    if (!productId || addingProductId) return;
+
     try {
-      await dispatch(
+      setAddingProductId(productId);
+
+      // Backend should keep the existing quantity unchanged
+      // when the same product is added again.
+      const addResponse = await dispatch(
         addCartItem({
-          productId: product._id,
+          productId,
           quantity: 1,
         }),
       ).unwrap();
 
-      toast.success('Added to your bag.');
+      let cartResponse = null;
+
+      try {
+        cartResponse = await dispatch(fetchCart()).unwrap();
+      } catch (cartError) {
+        console.error('Unable to refresh cart:', cartError);
+      }
+
+      const cartItems = getCartItems(cartResponse);
+
+      const cartItem = cartItems.find(
+        (item) => getCartProductId(item) === productId,
+      );
+
+      const cartProduct = getCartProduct(cartItem);
+
+      const quantity = Number(
+        cartItem?.quantity ||
+        cartItem?.qty ||
+        1,
+      );
+
+      const price = Number(
+        cartItem?.unitPrice ??
+        cartItem?.price ??
+        cartProduct?.salePrice ??
+        cartProduct?.price ??
+        product?.salePrice ??
+        product?.price ??
+        0,
+      );
+
+      const stock = Number(
+        cartProduct?.stock ??
+        cartProduct?.stockQuantity ??
+        product?.stock ??
+        product?.stockQuantity ??
+        99,
+      );
+
+      setMiniCart({
+        itemId: cartItem?._id || cartItem?.id || '',
+        productId,
+        name:
+          cartProduct?.name ||
+          cartProduct?.title ||
+          product?.name ||
+          product?.title ||
+          'Selected product',
+        image:
+          getProductImage(cartProduct) ||
+          getProductImage(product),
+        price,
+        quantity,
+        stock: Math.max(1, stock),
+      });
+
+      // If the cart refresh returned no matching item,
+      // still show the selected product in the mini cart.
+      if (!cartItem && addResponse) {
+        console.warn(
+          'Cart item was not found in refreshed cart response.',
+        );
+      }
     } catch (error) {
-      toast.error(error || 'Unable to add product.');
+      toast.error(
+        typeof error === 'string'
+          ? error
+          : error?.message || 'Unable to add product.',
+      );
+    } finally {
+      setAddingProductId('');
+    }
+  };
+
+  // Change quantity only through mini cart controls
+  const handleMiniCartQuantity = async (change) => {
+    if (!miniCart?.itemId || updatingMiniCart) return;
+
+    const currentQuantity = Number(miniCart.quantity || 1);
+    const nextQuantity = currentQuantity + change;
+
+    if (nextQuantity < 1 || nextQuantity > miniCart.stock) {
+      return;
+    }
+
+    try {
+      setUpdatingMiniCart(true);
+
+      await dispatch(
+        updateCartItem({
+          itemId: miniCart.itemId,
+          quantity: nextQuantity,
+        }),
+      ).unwrap();
+
+      setMiniCart((current) =>
+        current
+          ? {
+              ...current,
+              quantity: nextQuantity,
+            }
+          : null,
+      );
+    } catch (error) {
+      toast.error(
+        typeof error === 'string'
+          ? error
+          : error?.message || 'Unable to update quantity.',
+      );
+    } finally {
+      setUpdatingMiniCart(false);
     }
   };
 
@@ -324,10 +515,8 @@ function Shop() {
             <div className="absolute inset-0 bg-gradient-to-r from-black/65 via-black/35 to-black/10" />
             <div className="absolute inset-0 bg-black/10" />
 
-            {/* Inner border */}
             <div className="pointer-events-none absolute inset-3 rounded-xl border border-white/25 sm:inset-5" />
 
-            {/* Banner content */}
             <div className="relative z-10 flex min-h-[340px] flex-col justify-center px-8 py-16 text-white sm:min-h-[410px] sm:px-14 lg:min-h-[470px] lg:px-20">
 
               <div className="mb-7 flex items-center gap-3">
@@ -359,7 +548,6 @@ function Shop() {
               </div>
             </div>
 
-            {/* Banner counter */}
             {banners.length > 1 && (
               <div className="absolute bottom-7 right-8 z-10 flex items-center gap-3 text-white/80">
                 <span className="text-[10px] tracking-[0.2em]">
@@ -557,6 +745,15 @@ function Shop() {
           </main>
         </div>
       </div>
+
+      {/* Shared bottom mini cart */}
+      <MiniCart
+        item={miniCart}
+        onClose={() => setMiniCart(null)}
+        onQuantityChange={handleMiniCartQuantity}
+        onViewBag={() => navigate('/cart')}
+        updating={updatingMiniCart}
+      />
     </div>
   );
 }

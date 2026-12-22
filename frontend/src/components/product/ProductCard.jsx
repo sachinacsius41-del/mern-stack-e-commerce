@@ -59,22 +59,31 @@ function ProductCard({
           </span>
         )}
 
+        {/* Wishlist Heart */}
         <button
           type="button"
           onClick={() => onToggleWishlist?.(product)}
-          aria-label={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
-          className={`absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full shadow-md transition duration-300 ${
+          aria-label={
             isWishlisted
-              ? 'bg-[#191816] text-white'
-              : 'bg-white text-[#191816] hover:bg-[#191816] hover:text-white'
+              ? 'Remove from wishlist'
+              : 'Add to wishlist'
+          }
+          aria-pressed={isWishlisted}
+          className={`absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full shadow-md transition-all duration-300 hover:scale-110 ${
+            isWishlisted
+              ? 'bg-white text-red-600'
+              : 'bg-white text-[#191816] hover:text-red-600'
           }`}
         >
           <Heart
-            size={17}
-            fill={isWishlisted ? 'currentColor' : 'none'}
+            size={19}
+            strokeWidth={2}
+            fill={isWishlisted ? '#dc2626' : 'none'}
+            className="transition-colors duration-300"
           />
         </button>
 
+        {/* Add to Bag */}
         <div className="absolute inset-x-0 bottom-0 translate-y-full p-3 transition-transform duration-300 group-hover:translate-y-0 max-sm:static max-sm:translate-y-0 max-sm:bg-white">
           <button
             type="button"
@@ -88,6 +97,7 @@ function ProductCard({
         </div>
       </div>
 
+      {/* Product Information */}
       <div className="px-1 pt-4">
         {product.brand && (
           <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#a37547]">

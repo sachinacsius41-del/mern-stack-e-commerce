@@ -469,25 +469,29 @@ function Home() {
           .slice(0, 8);
 
   // Add to cart
-  const handleAddToCart = async (product) => {
-    if (!isAuthenticated) {
-      toast.error('Please login to add products to your bag.');
-      return;
-    }
+ const handleAddToCart = async (product) => {
+  if (!isAuthenticated) {
+    toast.error('Please login to add products to your bag.');
+    return;
+  }
 
-    try {
-      await dispatch(
-        addCartItem({
-          productId: product._id || product.id,
-          quantity: 1,
-        })
-      ).unwrap();
+  try {
+    await dispatch(
+      addCartItem({
+        productId: product._id || product.id,
+        quantity: 1,
+      })
+    ).unwrap();
 
-      toast.success('Added to your bag.');
-    } catch (error) {
-      toast.error(error || 'Unable to add product.');
-    }
-  };
+    // Success toast intentionally removed.
+  } catch (error) {
+    toast.error(
+      typeof error === 'string'
+        ? error
+        : error?.message || 'Unable to add product.'
+    );
+  }
+};
 
   // Wishlist
   const handleWishlist = async (product) => {

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useEffect, useCallback, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
+
 import {
   ArrowLeft,
   ArrowRight,
@@ -25,7 +26,7 @@ import {
 
 import api from '../../store/api/apiSlice';
 import formatCurrency from '../../utils/formatCurrency';
-import getProductImage from '../../utils/getImageUrl';
+import { getProductImage } from '../../utils/getImageUrl';
 import Loader from '../../components/common/Loader';
 
 const FREE_SHIPPING_LIMIT = 2500;
@@ -62,14 +63,21 @@ function Cart() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
 
-  const { items = [], subtotal = 0, loading } = useSelector(
-    (state) => state.cart
+  const {
+    items = [],
+    subtotal = 0,
+    loading,
+  } = useSelector((state) => state.cart);
+
+  const { isAuthenticated } = useSelector(
+    (state) => state.auth
   );
 
-  const { isAuthenticated } = useSelector((state) => state.auth);
-
   const [banners, setBanners] = useState([]);
+  const [updatingItemId, setUpdatingItemId] = useState(null);
+  const [removingItemId, setRemovingItemId] = useState(null);
 
+  // Load cart banners
   const loadBanners = useCallback(async () => {
     try {
       const response = await api.get('/banners', {
@@ -87,11 +95,16 @@ function Cart() {
           )
           .sort(
             (a, b) =>
-              Number(a.sortOrder || 0) - Number(b.sortOrder || 0)
+              Number(a.sortOrder || 0) -
+              Number(b.sortOrder || 0)
           )
       );
     } catch (error) {
-      console.error('Cart banners could not be loaded:', error);
+      console.error(
+        'Cart banners could not be loaded:',
+        error
+      );
+
       setBanners([]);
     }
   }, []);
@@ -108,47 +121,102 @@ function Cart() {
     };
 
     window.addEventListener('focus', handleFocus);
-    document.addEventListener('visibilitychange', handleVisibility);
+
+    document.addEventListener(
+      'visibilitychange',
+      handleVisibility
+    );
 
     return () => {
       window.removeEventListener('focus', handleFocus);
-      document.removeEventListener('visibilitychange', handleVisibility);
+
+      document.removeEventListener(
+        'visibilitychange',
+        handleVisibility
+      );
     };
   }, [loadBanners]);
 
+  // Initial cart loading
   useEffect(() => {
     if (isAuthenticated) {
       dispatch(fetchCart());
     }
   }, [dispatch, isAuthenticated]);
 
+  // Update quantity without refetching the entire cart
   const update = async (item, quantity) => {
-    if (quantity < 1) return;
+    if (
+      quantity < 1 ||
+      updatingItemId !== null ||
+      removingItemId !== null
+    ) {
+      return;
+    }
+
+    const itemId = item._id || item.id;
+
+    if (!itemId) {
+      toast.error('Cart item ID is missing.');
+      return;
+    }
 
     try {
+      setUpdatingItemId(itemId);
+
       await dispatch(
         updateCartItem({
-          itemId: item._id,
-          quantity,
+          itemId,
+          quantity: Number(quantity),
         })
       ).unwrap();
+
     } catch (error) {
-      toast.error(error || 'Unable to update quantity.');
+      toast.error(
+        error || 'Unable to update quantity.'
+      );
+    } finally {
+      setUpdatingItemId(null);
     }
   };
 
+  // Remove item
   const remove = async (item) => {
+    if (
+      updatingItemId !== null ||
+      removingItemId !== null
+    ) {
+      return;
+    }
+
+    const itemId = item._id || item.id;
+
+    if (!itemId) {
+      toast.error('Cart item ID is missing.');
+      return;
+    }
+
     try {
-      await dispatch(removeCartItem(item._id)).unwrap();
+      setRemovingItemId(itemId);
+
+      await dispatch(
+        removeCartItem(itemId)
+      ).unwrap();
+
       toast.success('Item removed from your bag.');
-      dispatch(fetchCart());
+
     } catch (error) {
-      toast.error(error || 'Unable to remove item.');
+      toast.error(
+        error || 'Unable to remove item.'
+      );
+    } finally {
+      setRemovingItemId(null);
     }
   };
 
   const totalItems = items.reduce(
-    (total, item) => total + Number(item.quantity || 0),
+    (total, item) =>
+      total + Number(item.quantity || 0),
     0
   );
 
@@ -164,6 +232,7 @@ function Cart() {
 
   const heroBanner = banners[0];
 
+  // Authentication screen
   if (!isAuthenticated) {
     return (
       <main className="maison-page flex min-h-[65vh] items-center justify-center px-5 py-20">
@@ -172,22 +241,25 @@ function Cart() {
             <ShoppingBag size={32} strokeWidth={1.3} />
           </div>
 
-          <p className="maison-eyebrow mt-7">YOUR MAISON BAG</p>
+          <p className="maison-eyebrow mt-7">
+            YOUR MAISON BAG
+          </p>
 
           <h1 className="maison-heading mt-3 text-3xl text-[#29241f]">
             Your bag awaits
           </h1>
 
           <p className="mx-auto mt-4 max-w-sm text-sm leading-7 text-[#948c82]">
-            Sign in to view your shopping bag and continue with your
-            favourite selections.
+            Sign in to view your shopping bag and continue
+            with your favourite selections.
           </p>
 
           <Link
             to="/login"
             className="maison-btn-primary mt-8 w-full sm:w-auto"
           >
-            SIGN IN TO CONTINUE <ArrowRight size={15} />
+            SIGN IN TO CONTINUE
+            <ArrowRight size={15} />
           </Link>
 
           <p className="mt-6 text-xs text-[#948c82]">
@@ -204,13 +276,16 @@ function Cart() {
     );
   }
 
-  if (loading) {
+  // Show full-screen loader only during initial cart loading
+  if (loading && !items.length) {
     return <Loader fullScreen />;
   }
 
   return (
     <main className="maison-page">
-      {/* DYNAMIC CART BANNER */}
+
+      {/* CART BANNER */}
+
       <section className="mx-auto w-full max-w-[1500px] px-4 pb-8 pt-7 sm:px-6 sm:pb-10 sm:pt-10 lg:px-10">
         <div className="relative mx-auto min-h-[340px] w-full max-w-[1420px] overflow-hidden rounded-2xl border border-[#e8e0d5] bg-[#191816] shadow-[0_18px_50px_rgba(37,31,25,0.10)] sm:min-h-[410px] lg:min-h-[470px]">
 
@@ -236,6 +311,7 @@ function Cart() {
           )}
 
           <div className="absolute inset-0 bg-gradient-to-r from-black/65 via-black/35 to-black/10" />
+
           <div className="absolute inset-0 bg-black/10" />
 
           <div className="pointer-events-none absolute inset-3 rounded-xl border border-white/25 sm:inset-5" />
@@ -272,12 +348,16 @@ function Cart() {
         </div>
       </section>
 
-      {/* PAGE HEADING + SHOPPING PROGRESS */}
+      {/* PAGE HEADING */}
+
       <section className="border-b border-[#e9e4dc] bg-white">
         <div className="mx-auto max-w-[1280px] px-5 py-10 sm:px-8 sm:py-12 lg:px-12">
+
           <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
             <div>
-              <p className="maison-eyebrow">MAISON / YOUR SELECTION</p>
+              <p className="maison-eyebrow">
+                MAISON / YOUR SELECTION
+              </p>
 
               <h2 className="maison-heading mt-3 text-3xl text-[#29241f] sm:text-4xl">
                 Shopping Bag
@@ -289,16 +369,21 @@ function Cart() {
             </div>
 
             <div className="flex items-center gap-2 text-xs text-[#948c82]">
-              <ShoppingBag size={16} className="text-[#a37547]" />
+              <ShoppingBag
+                size={16}
+                className="text-[#a37547]"
+              />
               {totalItems} {totalItems === 1 ? 'ITEM' : 'ITEMS'}
             </div>
           </div>
 
           <div className="mt-9 flex max-w-md items-center gap-3">
+
             <div className="flex items-center gap-2 text-[#a37547]">
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#f4ede5]">
                 <ShoppingBag size={14} />
               </span>
+
               <span className="text-[10px] font-bold tracking-wider">
                 BAG
               </span>
@@ -310,6 +395,7 @@ function Cart() {
               <span className="flex h-7 w-7 items-center justify-center rounded-full border border-[#e9e4dc]">
                 <Truck size={14} />
               </span>
+
               <span className="text-[10px] font-semibold tracking-wider">
                 DELIVERY
               </span>
@@ -321,17 +407,22 @@ function Cart() {
               <span className="flex h-7 w-7 items-center justify-center rounded-full border border-[#e9e4dc]">
                 <LockKeyhole size={13} />
               </span>
+
               <span className="text-[10px] font-semibold tracking-wider">
                 PAYMENT
               </span>
             </div>
+
           </div>
         </div>
       </section>
 
+      {/* EMPTY CART */}
+
       {!items.length ? (
         <section className="mx-auto max-w-[1280px] px-5 py-20 sm:px-8 sm:py-28 lg:px-12">
           <div className="maison-card mx-auto max-w-xl px-6 py-14 text-center sm:px-12">
+
             <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-[#f7f2eb]">
               <ShoppingBag
                 size={39}
@@ -353,22 +444,36 @@ function Cart() {
               something that feels like you.
             </p>
 
-            <Link to="/shop" className="maison-btn-primary mt-8">
-              EXPLORE COLLECTION <ArrowRight size={15} />
+            <Link
+              to="/shop"
+              className="maison-btn-primary mt-8"
+            >
+              EXPLORE COLLECTION
+              <ArrowRight size={15} />
             </Link>
+
           </div>
 
           <div className="mt-10 flex items-center justify-center gap-2 text-xs text-[#948c82]">
-            <Sparkles size={15} className="text-[#a37547]" />
+            <Sparkles
+              size={15}
+              className="text-[#a37547]"
+            />
             Thoughtful essentials. Timeless design.
           </div>
         </section>
       ) : (
+
+        /* CART CONTENT */
+
         <section className="mx-auto max-w-[1280px] px-5 py-10 sm:px-8 sm:py-14 lg:px-12">
+
           <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_370px] lg:gap-10">
 
             {/* CART PRODUCTS */}
+
             <div>
+
               <div className="mb-5 flex items-center justify-between">
                 <h2 className="maison-heading text-2xl text-[#29241f]">
                   Your selections
@@ -380,54 +485,91 @@ function Cart() {
               </div>
 
               <div className="space-y-4">
+
                 {items.map((item) => {
                   const product = item.product || {};
+
+                  const productId = product._id || product.id;
+
+                  const itemId = item._id || item.id;
+
                   const price = Number(
-                    item.price ?? product.salePrice ?? product.price ?? 0
+                    item.unitPrice ??
+                    item.price ??
+                    product.salePrice ??
+                    product.price ??
+                    0
                   );
 
                   const image = getProductImage(product);
 
+                  const quantity = Number(item.quantity || 1);
+
+                  const isUpdating = updatingItemId === itemId;
+                  const isRemoving = removingItemId === itemId;
+                  const isBusy = isUpdating || isRemoving;
+
                   return (
                     <article
-                      key={item._id}
+                      key={itemId || productId}
                       className="maison-card group flex gap-4 p-4 transition-all duration-300 hover:-translate-y-0.5 sm:gap-6 sm:p-5"
                     >
+
                       <Link
-                        to={`/product/${product._id}`}
+                        to={`/product/${productId}`}
                         className="h-32 w-24 shrink-0 overflow-hidden rounded-lg bg-[#f4f1ec] sm:h-40 sm:w-32"
                       >
                         <img
                           src={image}
                           alt={product.name || 'Product'}
+                          loading="lazy"
                           className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                          onError={(event) => {
+                            event.currentTarget.onerror = null;
+                            event.currentTarget.src =
+                              'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=900&q=85';
+                          }}
                         />
                       </Link>
 
                       <div className="flex min-w-0 flex-1 flex-col justify-between py-1">
+
                         <div>
+
                           <div className="flex items-start justify-between gap-2">
+
                             <div className="min-w-0">
+
                               <p className="text-[9px] font-bold tracking-[0.17em] text-[#a37547]">
                                 MAISON COLLECTION
                               </p>
 
                               <Link
-                                to={`/product/${product._id}`}
+                                to={`/product/${productId}`}
                                 className="maison-heading mt-2 block text-lg leading-snug text-[#29241f] transition hover:text-[#a37547] sm:text-xl"
                               >
                                 {product.name || 'Selected Product'}
                               </Link>
+
                             </div>
 
                             <button
                               type="button"
                               onClick={() => remove(item)}
+                              disabled={removingItemId !== null || updatingItemId !== null}
                               aria-label={`Remove ${product.name || 'product'}`}
-                              className="rounded-full p-2 text-[#aaa198] transition hover:bg-red-50 hover:text-red-600"
+                              className="rounded-full p-2 text-[#aaa198] transition hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40"
                             >
-                              <Trash2 size={17} strokeWidth={1.6} />
+                              {isRemoving ? (
+                                <span className="block h-4 w-4 animate-spin rounded-full border-2 border-[#a37547] border-t-transparent" />
+                              ) : (
+                                <Trash2
+                                  size={17}
+                                  strokeWidth={1.6}
+                                />
+                              )}
                             </button>
+
                           </div>
 
                           {product.category?.name && (
@@ -439,44 +581,67 @@ function Cart() {
                           <p className="mt-3 text-sm font-semibold text-[#29241f]">
                             {formatCurrency(price)}
                           </p>
+
                         </div>
 
                         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+
                           <div className="inline-flex items-center rounded-lg border border-[#e9e4dc] bg-white">
+
                             <button
                               type="button"
                               onClick={() =>
-                                update(item, Math.max(1, item.quantity - 1))
+                                update(
+                                  item,
+                                  Math.max(1, quantity - 1)
+                                )
                               }
-                              disabled={item.quantity <= 1}
+                              disabled={
+                                quantity <= 1 ||
+                                updatingItemId !== null ||
+                                removingItemId !== null
+                              }
                               aria-label="Decrease quantity"
                               className="flex h-9 w-9 items-center justify-center text-[#514a42] transition hover:bg-[#f7f5f1] disabled:cursor-not-allowed disabled:opacity-30"
                             >
                               <Minus size={13} />
                             </button>
 
-                            <span className="min-w-8 text-center text-xs font-semibold tabular-nums text-[#29241f]">
-                              {item.quantity}
+                            <span className="flex min-w-8 items-center justify-center gap-1 text-xs font-semibold tabular-nums text-[#29241f]">
+                              {isUpdating && (
+                                <span className="h-3 w-3 animate-spin rounded-full border border-[#a37547] border-t-transparent" />
+                              )}
+                              {quantity}
                             </span>
 
                             <button
                               type="button"
-                              onClick={() => update(item, item.quantity + 1)}
+                              onClick={() =>
+                                update(item, quantity + 1)
+                              }
+                              disabled={
+                                updatingItemId !== null ||
+                                removingItemId !== null
+                              }
                               aria-label="Increase quantity"
-                              className="flex h-9 w-9 items-center justify-center text-[#514a42] transition hover:bg-[#f7f5f1]"
+                              className="flex h-9 w-9 items-center justify-center text-[#514a42] transition hover:bg-[#f7f5f1] disabled:cursor-not-allowed disabled:opacity-40"
                             >
                               <Plus size={13} />
                             </button>
+
                           </div>
 
                           <p className="text-xs font-semibold text-[#29241f]">
-                            {formatCurrency(price * Number(item.quantity || 1))}
+                            {formatCurrency(price * quantity)}
                           </p>
+
                         </div>
+
                       </div>
                     </article>
                   );
                 })}
+
               </div>
 
               <Link
@@ -486,21 +651,33 @@ function Cart() {
                 <ArrowLeft size={15} />
                 CONTINUE SHOPPING
               </Link>
+
             </div>
 
             {/* ORDER SUMMARY */}
+
             <aside className="maison-card sticky top-28 overflow-hidden">
+
               <div className="border-b border-[#eee9e1] px-6 py-6">
-                <p className="maison-eyebrow">YOUR ORDER</p>
+                <p className="maison-eyebrow">
+                  YOUR ORDER
+                </p>
+
                 <h2 className="maison-heading mt-2 text-2xl text-[#29241f]">
                   Order Summary
                 </h2>
               </div>
 
               <div className="p-6">
+
                 <div className="rounded-xl bg-[#f8f5f0] p-4">
+
                   <div className="flex items-center gap-2">
-                    <Truck size={17} className="text-[#a37547]" />
+                    <Truck
+                      size={17}
+                      className="text-[#a37547]"
+                    />
+
                     <p className="text-xs font-semibold text-[#514a42]">
                       {remainingForFreeShipping === 0
                         ? 'You have unlocked free shipping!'
@@ -511,27 +688,35 @@ function Cart() {
                   <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#e8dfd3]">
                     <div
                       className="h-full rounded-full bg-[#a37547] transition-all duration-500"
-                      style={{ width: `${shippingProgress}%` }}
+                      style={{
+                        width: `${shippingProgress}%`,
+                      }}
                     />
                   </div>
 
                   <p className="mt-2 text-[10px] text-[#948c82]">
                     Free shipping on orders over ₹2,500.
                   </p>
+
                 </div>
 
                 <div className="mt-7 space-y-4">
+
                   <div className="flex justify-between text-sm">
                     <span className="text-[#81796f]">
                       Subtotal ({totalItems} items)
                     </span>
+
                     <span className="font-semibold text-[#29241f]">
                       {formatCurrency(subtotal)}
                     </span>
                   </div>
 
                   <div className="flex justify-between text-sm">
-                    <span className="text-[#81796f]">Shipping</span>
+                    <span className="text-[#81796f]">
+                      Shipping
+                    </span>
+
                     <span className="text-xs font-medium text-[#a37547]">
                       {remainingForFreeShipping === 0
                         ? 'FREE'
@@ -543,11 +728,13 @@ function Cart() {
                     Applicable discounts and final delivery charges are
                     confirmed during checkout.
                   </p>
+
                 </div>
 
                 <div className="maison-divider my-6" />
 
                 <div className="flex items-center justify-between gap-3">
+
                   <span className="text-sm font-semibold text-[#29241f]">
                     Estimated total
                   </span>
@@ -555,6 +742,7 @@ function Cart() {
                   <span className="maison-heading text-2xl text-[#29241f]">
                     {formatCurrency(subtotal)}
                   </span>
+
                 </div>
 
                 <button
@@ -567,43 +755,58 @@ function Cart() {
                 </button>
 
                 <div className="mt-5 flex items-center justify-center gap-2 text-[10px] text-[#948c82]">
-                  <LockKeyhole size={13} className="text-[#a37547]" />
+                  <LockKeyhole
+                    size={13}
+                    className="text-[#a37547]"
+                  />
                   SECURE CHECKOUT
                 </div>
 
                 <div className="mt-6 border-t border-[#eee9e1] pt-5">
+
                   <div className="flex items-center gap-3">
+
                     <ShieldCheck
                       size={19}
                       className="shrink-0 text-[#a37547]"
                     />
+
                     <div>
                       <p className="text-xs font-semibold text-[#514a42]">
                         Shopping with confidence
                       </p>
+
                       <p className="mt-1 text-[10px] text-[#948c82]">
                         A thoughtful experience from bag to delivery.
                       </p>
                     </div>
+
                   </div>
 
                   <div className="mt-4 flex items-center gap-3">
+
                     <PackageCheck
                       size={19}
                       className="shrink-0 text-[#a37547]"
                     />
+
                     <div>
                       <p className="text-xs font-semibold text-[#514a42]">
                         Carefully prepared orders
                       </p>
+
                       <p className="mt-1 text-[10px] text-[#948c82]">
                         Your selections, handled with care.
                       </p>
                     </div>
+
                   </div>
+
                 </div>
+
               </div>
             </aside>
+
           </div>
         </section>
       )}

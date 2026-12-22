@@ -409,7 +409,7 @@ export default function Enquiries() {
                             href={`mailto:${item.email}`}
                             className="inline-flex items-center gap-2 rounded-lg border border-[#e9e4dc] px-4 py-2.5 text-xs font-semibold text-[#51483f] transition hover:border-[#a37547] hover:text-[#a37547]"
                           >
-                            <ExternalLink size={14} />
+                           <ArrowUpRight size={14} />
                             Email
                           </a>
                         )}
