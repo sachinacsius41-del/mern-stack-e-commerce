@@ -1,5 +1,7 @@
 
 import Contact from '../models/Contact.js';
+import User from '../models/User.js';
+
 import asyncHandler from '../utils/asyncHandler.js';
 import ApiError from '../utils/ApiError.js';
 import sendEmail from '../utils/sendEmail.js';
@@ -34,10 +36,51 @@ export const getContacts = asyncHandler(async (req, res) => {
     Contact.countDocuments(),
   ]);
 
+  // Collect unique customer emails.
+  const emails = [
+    ...new Set(
+      contacts
+        .map((contact) => contact.email?.trim().toLowerCase())
+        .filter(Boolean)
+    ),
+  ];
+
+  // Find registered customers matching enquiry emails.
+ const users = emails.length
+  ? await User.find({
+      email: { $in: emails },
+    }).select('email avatar name')
+  : [];
+
+  // Create an email-to-avatar lookup.
+  const avatarMap = new Map(
+    users.map((user) => [
+      user.email.toLowerCase(),
+      user.avatar || '',
+    ])
+  );
+
+  // Attach customer profile pictures to enquiries.
+  const contactsWithAvatars = contacts.map((contact) => {
+    const contactData = contact.toObject();
+
+    const email = contactData.email?.trim().toLowerCase();
+
+    return {
+      ...contactData,
+      avatar: avatarMap.get(email) || '',
+    };
+  });
+
   res.status(200).json({
     success: true,
-    contacts,
-    pagination: { page, limit, total, pages: Math.ceil(total / limit) },
+    contacts: contactsWithAvatars,
+    pagination: {
+      page,
+      limit,
+      total,
+      pages: Math.ceil(total / limit),
+    },
   });
 });
 
@@ -55,7 +98,9 @@ export const updateContactStatus = asyncHandler(async (req, res) => {
     { returnDocument: 'after', runValidators: true }
   );
 
-  if (!contact) throw new ApiError(404, 'Contact message not found.');
+  if (!contact) {
+    throw new ApiError(404, 'Contact message not found.');
+  }
 
   res.status(200).json({
     success: true,
@@ -72,7 +117,10 @@ export const replyToContact = asyncHandler(async (req, res) => {
   }
 
   const contact = await Contact.findById(req.params.id);
-  if (!contact) throw new ApiError(404, 'Contact message not found.');
+
+  if (!contact) {
+    throw new ApiError(404, 'Contact message not found.');
+  }
 
   await sendEmail({
     to: contact.email,
@@ -83,6 +131,7 @@ export const replyToContact = asyncHandler(async (req, res) => {
 
   contact.adminReply = reply;
   contact.status = 'replied';
+
   await contact.save();
 
   res.status(200).json({

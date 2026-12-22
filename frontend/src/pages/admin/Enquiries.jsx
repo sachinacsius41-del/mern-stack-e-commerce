@@ -56,6 +56,30 @@ export default function Enquiries() {
 
     try {
       const data = await contactService.getMessages({ limit: 100 });
+    const renderAvatar = (item) => {
+  const avatar = item.avatar || item.profileImageUrl;
+
+  return (
+    <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#e9e4dc] bg-[#f5eee6] font-serif text-base font-semibold text-[#a37547] shadow-sm">
+      {avatar ? (
+        <img
+          key={avatar}
+          src={avatar}
+          alt={`${item.name || 'Customer'} profile`}
+          className="h-full w-full object-cover"
+          loading="eager"
+          referrerPolicy="no-referrer"
+          onError={(event) => {
+            console.error('Profile image failed:', avatar);
+            event.currentTarget.style.display = 'none';
+          }}
+        />
+      ) : (
+        getInitials(item.name)
+      )}
+    </div>
+  );
+};
 
       setItems(
         data?.contacts ||
