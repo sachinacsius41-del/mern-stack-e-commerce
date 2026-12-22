@@ -7,7 +7,6 @@ import {
   Search,
   RefreshCw,
   Send,
-  Clock3,
   CheckCircle2,
   MessageCircle,
   X,
@@ -19,6 +18,29 @@ import {
 import { toast } from 'react-hot-toast';
 import contactService from '../../services/contactService';
 
+const getInitials = (name = '') =>
+  name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join('') || 'C';
+
+const getStatus = (item) =>
+  String(item.status || 'new').toLowerCase();
+
+const getStatusStyle = (status) => {
+  if (['replied', 'resolved', 'completed'].includes(status)) {
+    return 'bg-emerald-50 text-emerald-700 border-emerald-100';
+  }
+
+  if (['pending', 'in-progress', 'processing'].includes(status)) {
+    return 'bg-amber-50 text-amber-700 border-amber-100';
+  }
+
+  return 'bg-[#f5eee6] text-[#a37547] border-[#ead9c6]';
+};
+
 export default function Enquiries() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -27,22 +49,26 @@ export default function Enquiries() {
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
+  const [avatarErrors, setAvatarErrors] = useState({});
 
   const load = async () => {
     setLoading(true);
 
     try {
       const data = await contactService.getMessages({ limit: 100 });
+
       setItems(
         data?.contacts ||
           data?.messages ||
           data?.data?.contacts ||
           data?.data?.messages ||
-          []
+          [],
       );
+
+      setAvatarErrors({});
     } catch (error) {
       toast.error(
-        error.response?.data?.message || 'Could not load enquiries'
+        error.response?.data?.message || 'Could not load enquiries',
       );
     } finally {
       setLoading(false);
@@ -65,41 +91,19 @@ export default function Enquiries() {
 
     try {
       await contactService.replyToMessage(id, reply.trim());
+
       toast.success('Reply sent successfully');
       setReplyingId(null);
       setReply('');
       await load();
     } catch (error) {
       toast.error(
-        error.response?.data?.message || 'Could not send reply'
+        error.response?.data?.message || 'Could not send reply',
       );
     } finally {
       setSaving(false);
     }
   };
-
-  const getStatus = (item) =>
-    String(item.status || 'new').toLowerCase();
-
-  const getStatusStyle = (status) => {
-    if (['replied', 'resolved', 'completed'].includes(status)) {
-      return 'bg-emerald-50 text-emerald-700 border-emerald-100';
-    }
-
-    if (['pending', 'in-progress', 'processing'].includes(status)) {
-      return 'bg-amber-50 text-amber-700 border-amber-100';
-    }
-
-    return 'bg-[#f5eee6] text-[#a37547] border-[#ead9c6]';
-  };
-
-  const getInitials = (name) =>
-    (name || 'Customer')
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase())
-      .join('');
 
   const filteredItems = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -115,7 +119,9 @@ export default function Enquiries() {
           item.message,
         ]
           .filter(Boolean)
-          .some((value) => String(value).toLowerCase().includes(query));
+          .some((value) =>
+            String(value).toLowerCase().includes(query),
+          );
 
       const status = getStatus(item);
 
@@ -130,27 +136,56 @@ export default function Enquiries() {
   }, [items, search, filter]);
 
   const newCount = items.filter(
-    (item) => getStatus(item) === 'new'
+    (item) => getStatus(item) === 'new',
   ).length;
 
   const repliedCount = items.filter((item) =>
-    ['replied', 'resolved', 'completed'].includes(getStatus(item))
+    ['replied', 'resolved', 'completed'].includes(getStatus(item)),
   ).length;
 
   const inputClass =
     'w-full rounded-lg border border-[#e9e4dc] bg-[#fdfcfb] px-4 py-3 text-sm text-[#29231f] outline-none transition placeholder:text-[#aaa39a] focus:border-[#a37547] focus:ring-2 focus:ring-[#a37547]/10';
 
+  const renderAvatar = (item) => {
+    const avatar = item.avatar || item.profileImageUrl;
+    const hasError = avatarErrors[item._id];
+
+    return (
+      <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#e9e4dc] bg-[#f5eee6] font-serif text-base font-semibold text-[#a37547] shadow-sm">
+        <span>{getInitials(item.name)}</span>
+
+        {avatar && !hasError && (
+          <img
+            src={avatar}
+            alt={`${item.name || 'Customer'} profile`}
+            className="absolute inset-0 h-full w-full rounded-full object-cover"
+            loading="lazy"
+            onError={() =>
+              setAvatarErrors((current) => ({
+                ...current,
+                [item._id]: true,
+              }))
+            }
+          />
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="min-h-screen space-y-7 bg-[#f7f6f3] p-4 sm:p-6 lg:p-8">
+
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.25em] text-[#a37547]">
             Customer Communication
           </p>
+
           <h1 className="font-serif text-3xl font-semibold tracking-tight text-[#29231f] sm:text-4xl">
             Enquiries
           </h1>
+
           <p className="mt-2 text-sm text-[#858078]">
             Manage customer messages and respond to enquiries.
           </p>
@@ -204,6 +239,7 @@ export default function Enquiries() {
                   <p className="text-xs font-medium text-[#858078]">
                     {stat.label}
                   </p>
+
                   <h3 className="mt-2 text-3xl font-semibold text-[#29231f]">
                     {stat.value}
                   </h3>
@@ -229,6 +265,7 @@ export default function Enquiries() {
             size={17}
             className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#aaa39a]"
           />
+
           <input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
@@ -266,6 +303,7 @@ export default function Enquiries() {
             <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#a37547]">
               Inbox
             </p>
+
             <h2 className="mt-1 font-serif text-2xl font-semibold text-[#29231f]">
               Customer Messages
             </h2>
@@ -314,12 +352,11 @@ export default function Enquiries() {
                   className="overflow-hidden rounded-xl border border-[#eae5dc] bg-white shadow-[0_3px_14px_rgba(41,35,31,0.035)] transition hover:shadow-md"
                 >
                   <div className="p-5 sm:p-6">
-                    {/* Customer information */}
+
+                    {/* Customer information with profile picture */}
                     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                       <div className="flex items-start gap-3">
-                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#f5eee6] font-serif text-lg font-semibold text-[#a37547]">
-                          {getInitials(item.name)}
-                        </div>
+                        {renderAvatar(item)}
 
                         <div className="min-w-0">
                           <h3 className="font-serif text-xl font-semibold text-[#29231f]">
@@ -386,6 +423,7 @@ export default function Enquiries() {
                             size={15}
                             className="text-[#a37547]"
                           />
+
                           <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#a37547]">
                             Previous Admin Reply
                           </p>
@@ -409,7 +447,7 @@ export default function Enquiries() {
                             href={`mailto:${item.email}`}
                             className="inline-flex items-center gap-2 rounded-lg border border-[#e9e4dc] px-4 py-2.5 text-xs font-semibold text-[#51483f] transition hover:border-[#a37547] hover:text-[#a37547]"
                           >
-                           <ArrowUpRight size={14} />
+                            <ArrowUpRight size={14} />
                             Email
                           </a>
                         )}
@@ -427,6 +465,7 @@ export default function Enquiries() {
                           ) : (
                             <Send size={14} />
                           )}
+
                           {isReplying ? 'Close Reply' : 'Reply by Email'}
                         </button>
                       </div>
@@ -486,6 +525,7 @@ export default function Enquiries() {
                             ) : (
                               <Send size={15} />
                             )}
+
                             {saving ? 'Sending Reply...' : 'Send Reply'}
                           </button>
                         </div>
