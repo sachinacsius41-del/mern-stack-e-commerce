@@ -1,20 +1,32 @@
 
-import api from '../store/api/apiSlice';
+import api, { AUTH_TOKEN_KEY } from '../store/api/apiSlice';
+
+const saveToken = (data) => {
+  if (data?.token) {
+    localStorage.setItem(AUTH_TOKEN_KEY, data.token);
+  }
+};
 
 const authService = {
   async register(userData) {
     const { data } = await api.post('/auth/register', userData);
+    saveToken(data);
     return data;
   },
 
   async login(credentials) {
     const { data } = await api.post('/auth/login', credentials);
+    saveToken(data);
     return data;
   },
 
   async logout() {
-    const { data } = await api.post('/auth/logout');
-    return data;
+    try {
+      const { data } = await api.post('/auth/logout');
+      return data;
+    } finally {
+      localStorage.removeItem(AUTH_TOKEN_KEY);
+    }
   },
 
   async getMe() {
@@ -32,6 +44,8 @@ const authService = {
       `/auth/reset-password/${encodeURIComponent(token)}`,
       { password },
     );
+
+    saveToken(data);
     return data;
   },
 };

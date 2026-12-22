@@ -1,6 +1,8 @@
 
 import axios from 'axios';
 
+export const AUTH_TOKEN_KEY = 'maison_auth_token';
+
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
   withCredentials: true,
@@ -10,11 +12,19 @@ const api = axios.create({
   timeout: 20000,
 });
 
-// Attach JSON content type for normal requests.
-// FormData requests are handled separately by the browser.
+// Attach authentication token to every request.
 api.interceptors.request.use(
   (config) => {
-    if (!(config.data instanceof FormData)) {
+    const token = localStorage.getItem(AUTH_TOKEN_KEY);
+
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+
+    if (
+      typeof FormData === 'undefined' ||
+      !(config.data instanceof FormData)
+    ) {
       config.headers['Content-Type'] = 'application/json';
     }
 
@@ -23,7 +33,6 @@ api.interceptors.request.use(
   (error) => Promise.reject(error),
 );
 
-// Normalize API errors for consistent handling in services.
 api.interceptors.response.use(
   (response) => response,
   (error) => {

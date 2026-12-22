@@ -6,9 +6,6 @@ import {
   Minus,
   Plus,
   ShoppingBag,
-  ArrowRight,
-  X,
-  Check,
   LoaderCircle,
 } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
@@ -16,6 +13,7 @@ import toast from 'react-hot-toast';
 
 import ProductGallery from '../../components/product/ProductGallery';
 import ProductReviews from '../../components/product/ProductReviews';
+import MiniCart from '../../components/cart/MiniCart';
 import Button from '../../components/common/Button';
 import Loader from '../../components/common/Loader';
 
@@ -135,6 +133,34 @@ function formatPrice(value) {
   return `₹${Number(value || 0).toLocaleString('en-IN')}`;
 }
 
+function mapMiniCartItem(item) {
+  const cartProduct =
+    item?.product && typeof item.product === 'object'
+      ? item.product
+      : item?.productId && typeof item.productId === 'object'
+        ? item.productId
+        : {};
+
+  return {
+    itemId: String(getCartItemId(item) || ''),
+    productId: getCartProductId(item),
+    name: cartProduct?.name || cartProduct?.title || 'Selected product',
+    image: getProductImage(cartProduct),
+    price: Number(
+      item?.unitPrice ??
+      item?.price ??
+      cartProduct?.salePrice ??
+      cartProduct?.price ??
+      0
+    ),
+    quantity: Number(item?.quantity || item?.qty || 1),
+    stock: Math.max(
+      1,
+      Number(cartProduct?.stock ?? cartProduct?.stockQuantity ?? item?.stock ?? 99)
+    ),
+  };
+}
+
 function ProductDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -157,10 +183,10 @@ function ProductDetails() {
   const [reviews, setReviews] = useState([]);
   const [banner, setBanner] = useState(null);
 
-  // Mini cart state
-  const [miniCart, setMiniCart] = useState(null);
+  // Mini cart stores every product currently in the cart.
+  const [miniCartItems, setMiniCartItems] = useState([]);
   const [addingToCart, setAddingToCart] = useState(false);
-  const [updatingMiniCart, setUpdatingMiniCart] = useState(false);
+  const [updatingMiniCartId, setUpdatingMiniCartId] = useState('');
 
   // Fetch product page banner
   const fetchBanner = useCallback(async () => {
@@ -236,9 +262,8 @@ function ProductDetails() {
     };
   }, [product?._id]);
 
-  // Close mini cart when product changes
+  // Reset the product-page quantity when navigating to another product.
   useEffect(() => {
-    setMiniCart(null);
     setQuantity(1);
   }, [id]);
 
@@ -258,7 +283,7 @@ function ProductDetails() {
     image: banner?.mobileImage,
   });
 
-  // Add product to cart
+  // Add product and refresh the complete cart for the shared mini cart.
   const handleAddToCart = async () => {
     if (!isAuthenticated) {
       toast.error('Please login to add products to your bag.');
@@ -287,42 +312,28 @@ function ProductDetails() {
         })
       ).unwrap();
 
-      // Fetch populated cart so we can get the actual cart item ID.
       const cartResponse = await dispatch(fetchCart()).unwrap();
       const cart = getCartData(cartResponse);
       const cartItems = Array.isArray(cart.items) ? cart.items : [];
 
-      const cartItem = cartItems.find(
-        (item) => getCartProductId(item) === productId
-      );
+      const mappedItems = cartItems
+        .map(mapMiniCartItem)
+        .filter((item) => item.productId);
 
-      const itemId = getCartItemId(cartItem);
+      // Keep the current product visible if the API response is not populated.
+      if (!mappedItems.some((item) => item.productId === productId)) {
+        mappedItems.push({
+          itemId: '',
+          productId,
+          name: product.name || 'Selected product',
+          image: getProductImage(product),
+          price,
+          quantity: selectedQuantity,
+          stock: Math.max(1, stock),
+        });
+      }
 
-      const cartProduct = cartItem?.product || product;
-
-      const unitPrice = Number(
-        cartItem?.unitPrice ??
-        cartItem?.price ??
-        cartProduct?.salePrice ??
-        cartProduct?.price ??
-        price
-      );
-
-      const currentQuantity = Number(
-        cartItem?.quantity || selectedQuantity
-      );
-
-      setMiniCart({
-        itemId,
-        productId,
-        name: cartProduct?.name || product.name,
-        image: getProductImage(product),
-        price: unitPrice,
-        quantity: currentQuantity,
-        stock: Number(cartProduct?.stock ?? stock),
-      });
-
-      // Reset product page quantity
+      setMiniCartItems(mappedItems);
       setQuantity(1);
     } catch (error) {
       toast.error(
@@ -335,36 +346,39 @@ function ProductDetails() {
     }
   };
 
-  // Change mini cart quantity and update backend
-  const handleMiniCartQuantity = async (change) => {
-    if (!miniCart?.itemId || updatingMiniCart) return;
+  // Change quantity for one specific mini-cart item.
+  const handleMiniCartQuantity = async (itemId, change) => {
+    const selectedItem = miniCartItems.find(
+      (item) => item.itemId === itemId
+    );
 
-    const newQuantity = miniCart.quantity + change;
+    if (!selectedItem?.itemId || updatingMiniCartId) return;
+
+    const newQuantity = Number(selectedItem.quantity || 1) + change;
 
     if (newQuantity < 1) return;
 
-    if (newQuantity > miniCart.stock) {
+    if (newQuantity > selectedItem.stock) {
       toast.error('You have reached the available stock.');
       return;
     }
 
-    setUpdatingMiniCart(true);
+    setUpdatingMiniCartId(itemId);
 
     try {
       await dispatch(
         updateCartItem({
-          itemId: miniCart.itemId,
+          itemId,
           quantity: newQuantity,
         })
       ).unwrap();
 
-      setMiniCart((current) =>
-        current
-          ? {
-              ...current,
-              quantity: newQuantity,
-            }
-          : null
+      setMiniCartItems((current) =>
+        current.map((item) =>
+          item.itemId === itemId
+            ? { ...item, quantity: newQuantity }
+            : item
+        )
       );
     } catch (error) {
       toast.error(
@@ -373,7 +387,7 @@ function ProductDetails() {
           : error?.message || 'Unable to update quantity.'
       );
     } finally {
-      setUpdatingMiniCart(false);
+      setUpdatingMiniCartId('');
     }
   };
 
@@ -466,10 +480,6 @@ function ProductDetails() {
       </div>
     );
   }
-
-  const miniCartSubtotal = miniCart
-    ? miniCart.price * miniCart.quantity
-    : 0;
 
   return (
     <>
@@ -681,139 +691,14 @@ function ProductDetails() {
         </div>
       </div>
 
-      {/* MAISON Bottom Mini Cart */}
-      {miniCart && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[100] px-3 pb-3 sm:px-6 sm:pb-5">
-          <div className="pointer-events-auto mx-auto max-w-2xl overflow-hidden rounded-2xl border border-[#e9e4dc] bg-white shadow-[0_-12px_55px_rgba(25,24,22,0.16)]">
-
-            {/* Success Header */}
-            <div className="flex items-center justify-between border-b border-[#eee9e2] bg-[#f8f6f1] px-4 py-3 sm:px-5">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#a37547] text-white">
-                  <Check size={14} strokeWidth={2.5} />
-                </span>
-
-                <div>
-                  <p className="text-[11px] font-semibold tracking-[0.16em] text-[#29231f]">
-                    ADDED TO YOUR BAG
-                  </p>
-                  <p className="mt-0.5 text-[10px] text-neutral-500">
-                    Your selection is ready.
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setMiniCart(null)}
-                aria-label="Close mini cart"
-                className="flex h-8 w-8 items-center justify-center rounded-full text-neutral-500 transition hover:bg-white hover:text-neutral-900"
-              >
-                <X size={17} />
-              </button>
-            </div>
-
-            {/* Product Row */}
-            <div className="flex gap-3 p-4 sm:gap-5 sm:p-5">
-              <div className="h-[82px] w-[72px] shrink-0 overflow-hidden rounded-lg bg-[#f5f3ef] sm:h-24 sm:w-20">
-                <img
-                  src={miniCart.image}
-                  alt={miniCart.name}
-                  className="h-full w-full object-cover"
-                  onError={(event) => {
-                    event.currentTarget.src =
-                      'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=300&q=80';
-                  }}
-                />
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <p className="line-clamp-2 text-sm font-medium leading-5 text-[#29231f]">
-                  {miniCart.name}
-                </p>
-
-                <p className="mt-1.5 text-sm font-semibold text-[#a37547]">
-                  {formatPrice(miniCart.price)}
-                </p>
-
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                  {/* Quantity Control */}
-                  <div className="inline-flex h-9 items-center rounded-lg border border-[#e5dfd6] bg-white">
-                    <button
-                      type="button"
-                      onClick={() => handleMiniCartQuantity(-1)}
-                      disabled={
-                        updatingMiniCart ||
-                        miniCart.quantity <= 1 ||
-                        !miniCart.itemId
-                      }
-                      aria-label="Decrease cart quantity"
-                      className="flex h-9 w-9 items-center justify-center text-neutral-700 transition hover:bg-[#f8f6f1] disabled:cursor-not-allowed disabled:opacity-35"
-                    >
-                      {updatingMiniCart ? (
-                        <LoaderCircle
-                          size={14}
-                          className="animate-spin"
-                        />
-                      ) : (
-                        <Minus size={14} />
-                      )}
-                    </button>
-
-                    <span className="min-w-8 text-center text-xs font-semibold tabular-nums">
-                      {miniCart.quantity}
-                    </span>
-
-                    <button
-                      type="button"
-                      onClick={() => handleMiniCartQuantity(1)}
-                      disabled={
-                        updatingMiniCart ||
-                        miniCart.quantity >= miniCart.stock ||
-                        !miniCart.itemId
-                      }
-                      aria-label="Increase cart quantity"
-                      className="flex h-9 w-9 items-center justify-center text-neutral-700 transition hover:bg-[#f8f6f1] disabled:cursor-not-allowed disabled:opacity-35"
-                    >
-                      <Plus size={14} />
-                    </button>
-                  </div>
-
-                  <div className="text-right">
-                    <p className="text-[9px] tracking-[0.12em] text-neutral-400">
-                      SUBTOTAL
-                    </p>
-                    <p className="mt-0.5 text-sm font-semibold text-[#29231f] tabular-nums">
-                      {formatPrice(miniCartSubtotal)}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Footer */}
-            <div className="flex items-center justify-between gap-3 border-t border-[#eee9e2] px-4 py-3 sm:px-5">
-              <button
-                type="button"
-                onClick={() => setMiniCart(null)}
-                className="text-[10px] font-semibold tracking-[0.13em] text-neutral-500 transition hover:text-neutral-900"
-              >
-                CONTINUE SHOPPING
-              </button>
-
-              <button
-                type="button"
-                onClick={() => navigate('/cart')}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#29231f] px-5 text-[10px] font-semibold tracking-[0.15em] text-white transition hover:bg-[#a37547] sm:px-6"
-              >
-                <ShoppingBag size={15} />
-                VIEW BAG
-                <ArrowRight size={14} />
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Shared MAISON mini cart */}
+      <MiniCart
+        items={miniCartItems}
+        onClose={() => setMiniCartItems([])}
+        onQuantityChange={handleMiniCartQuantity}
+        onViewBag={() => navigate('/cart')}
+        updatingItemId={updatingMiniCartId}
+      />
     </>
   );
 }

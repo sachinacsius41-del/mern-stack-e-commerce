@@ -92,6 +92,31 @@ function getCartProduct(item) {
   return {};
 }
 
+function mapMiniCartItem(item) {
+  const product = getCartProduct(item);
+  const productId = getCartProductId(item);
+  const price = Number(
+    item?.unitPrice ??
+    item?.price ??
+    product?.salePrice ??
+    product?.price ??
+    0,
+  );
+
+  return {
+    itemId: String(item?._id || item?.id || ''),
+    productId,
+    name: product?.name || product?.title || 'Selected product',
+    image: getProductImage(product),
+    price,
+    quantity: Number(item?.quantity || item?.qty || 1),
+    stock: Math.max(
+      1,
+      Number(product?.stock ?? product?.stockQuantity ?? item?.stock ?? 99),
+    ),
+  };
+}
+
 function Shop() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -107,6 +132,10 @@ function Shop() {
 
   const { items: wishlistItems = [] } = useSelector(
     (state) => state.wishlist,
+  );
+
+  const { items: cartItemsFromStore = [] } = useSelector(
+    (state) => state.cart,
   );
 
   const { isAuthenticated } = useSelector(
@@ -131,10 +160,10 @@ function Shop() {
   const [sort, setSort] = useState('newest');
   const [page, setPage] = useState(1);
 
-  // Mini cart
-  const [miniCart, setMiniCart] = useState(null);
+  // Mini cart keeps the complete cart, not only the last added product.
+  const [miniCartItems, setMiniCartItems] = useState([]);
   const [addingProductId, setAddingProductId] = useState('');
-  const [updatingMiniCart, setUpdatingMiniCart] = useState(false);
+  const [updatingMiniCartId, setUpdatingMiniCartId] = useState('');
 
   const debouncedSearch = useDebounce(search, 450);
 
@@ -324,7 +353,7 @@ function Shop() {
     setPage(1);
   };
 
-  // Add product and open mini cart
+  // Add product and show every product currently in the cart.
   const handleAddToCart = async (product) => {
     if (!isAuthenticated) {
       toast.error('Please login to add products to your bag.');
@@ -338,79 +367,54 @@ function Shop() {
     try {
       setAddingProductId(productId);
 
-      // Backend should keep the existing quantity unchanged
-      // when the same product is added again.
-      const addResponse = await dispatch(
+      await dispatch(
         addCartItem({
           productId,
           quantity: 1,
         }),
       ).unwrap();
 
-      let cartResponse = null;
+      let refreshedItems = [];
 
       try {
-        cartResponse = await dispatch(fetchCart()).unwrap();
+        const cartResponse = await dispatch(fetchCart()).unwrap();
+        refreshedItems = getCartItems(cartResponse);
       } catch (cartError) {
         console.error('Unable to refresh cart:', cartError);
       }
 
-      const cartItems = getCartItems(cartResponse);
+      const sourceItems = refreshedItems.length
+        ? refreshedItems
+        : Array.isArray(cartItemsFromStore)
+          ? cartItemsFromStore
+          : [];
 
-      const cartItem = cartItems.find(
-        (item) => getCartProductId(item) === productId,
+      const mappedItems = sourceItems
+        .map(mapMiniCartItem)
+        .filter((item) => item.productId);
+
+      // Keep the newly added product visible even if the cart response
+      // does not include populated product details yet.
+      const addedItemExists = mappedItems.some(
+        (item) => item.productId === productId,
       );
 
-      const cartProduct = getCartProduct(cartItem);
-
-      const quantity = Number(
-        cartItem?.quantity ||
-        cartItem?.qty ||
-        1,
-      );
-
-      const price = Number(
-        cartItem?.unitPrice ??
-        cartItem?.price ??
-        cartProduct?.salePrice ??
-        cartProduct?.price ??
-        product?.salePrice ??
-        product?.price ??
-        0,
-      );
-
-      const stock = Number(
-        cartProduct?.stock ??
-        cartProduct?.stockQuantity ??
-        product?.stock ??
-        product?.stockQuantity ??
-        99,
-      );
-
-      setMiniCart({
-        itemId: cartItem?._id || cartItem?.id || '',
-        productId,
-        name:
-          cartProduct?.name ||
-          cartProduct?.title ||
-          product?.name ||
-          product?.title ||
-          'Selected product',
-        image:
-          getProductImage(cartProduct) ||
-          getProductImage(product),
-        price,
-        quantity,
-        stock: Math.max(1, stock),
-      });
-
-      // If the cart refresh returned no matching item,
-      // still show the selected product in the mini cart.
-      if (!cartItem && addResponse) {
-        console.warn(
-          'Cart item was not found in refreshed cart response.',
-        );
+      if (!addedItemExists) {
+        mappedItems.push({
+          itemId: '',
+          productId,
+          name: product?.name || product?.title || 'Selected product',
+          image: getProductImage(product),
+          price: Number(product?.salePrice ?? product?.price ?? 0),
+          quantity: 1,
+          stock: Math.max(
+            1,
+            Number(product?.stock ?? product?.stockQuantity ?? 99),
+          ),
+        });
       }
+
+      setMiniCartItems(mappedItems);
     } catch (error) {
       toast.error(
         typeof error === 'string'
@@ -422,34 +426,36 @@ function Shop() {
     }
   };
 
-  // Change quantity only through mini cart controls
-  const handleMiniCartQuantity = async (change) => {
-    if (!miniCart?.itemId || updatingMiniCart) return;
+  // Update the quantity of the selected mini-cart item.
+  const handleMiniCartQuantity = async (itemId, change) => {
+    const selectedItem = miniCartItems.find(
+      (item) => item.itemId === itemId,
+    );
 
-    const currentQuantity = Number(miniCart.quantity || 1);
-    const nextQuantity = currentQuantity + change;
+    if (!selectedItem?.itemId || updatingMiniCartId) return;
 
-    if (nextQuantity < 1 || nextQuantity > miniCart.stock) {
+    const nextQuantity = Number(selectedItem.quantity || 1) + change;
+
+    if (nextQuantity < 1 || nextQuantity > selectedItem.stock) {
       return;
     }
 
     try {
-      setUpdatingMiniCart(true);
+      setUpdatingMiniCartId(itemId);
 
       await dispatch(
         updateCartItem({
-          itemId: miniCart.itemId,
+          itemId,
           quantity: nextQuantity,
         }),
       ).unwrap();
 
-      setMiniCart((current) =>
-        current
-          ? {
-              ...current,
-              quantity: nextQuantity,
-            }
-          : null,
+      setMiniCartItems((current) =>
+        current.map((item) =>
+          item.itemId === itemId
+            ? { ...item, quantity: nextQuantity }
+            : item,
+        ),
       );
     } catch (error) {
       toast.error(
@@ -458,7 +464,7 @@ function Shop() {
           : error?.message || 'Unable to update quantity.',
       );
     } finally {
-      setUpdatingMiniCart(false);
+      setUpdatingMiniCartId('');
     }
   };
 
@@ -748,11 +754,11 @@ function Shop() {
 
       {/* Shared bottom mini cart */}
       <MiniCart
-        item={miniCart}
-        onClose={() => setMiniCart(null)}
+        items={miniCartItems}
+        onClose={() => setMiniCartItems([])}
         onQuantityChange={handleMiniCartQuantity}
         onViewBag={() => navigate('/cart')}
-        updating={updatingMiniCart}
+        updatingItemId={updatingMiniCartId}
       />
     </div>
   );
