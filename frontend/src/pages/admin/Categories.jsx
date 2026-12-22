@@ -457,7 +457,7 @@ export default function Categories() {
           </p>
         </div>
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
           {filteredCategories.map((category) => {
             const imageUrl = getImageUrl(category.image);
 
