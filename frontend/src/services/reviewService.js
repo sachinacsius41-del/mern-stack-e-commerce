@@ -2,6 +2,7 @@
 import api from '../store/api/apiSlice';
 
 const reviewService = {
+  // Get reviews for a specific product
   async getProductReviews(productId, params = {}) {
     const { data } = await api.get(
       `/reviews/product/${productId}`,
@@ -11,11 +12,21 @@ const reviewService = {
     return data;
   },
 
-  async createReview(productOrPayload, reviewData = {}) {
-    // Supports both:
-    // createReview(productId, reviewData)
-    // createReview({ productId, rating, comment })
+  // Get all publicly approved customer reviews
+  async getPublicReviews(params = {}) {
+    const { data } = await api.get(
+      '/reviews/public',
+      { params }
+    );
 
+    return data;
+  },
+
+  // Submit a customer review
+  // Supports:
+  // createReview(productId, reviewData)
+  // createReview({ productId, rating, comment, title })
+  async createReview(productOrPayload, reviewData = {}) {
     let productId;
     let payload;
 
@@ -31,7 +42,11 @@ const reviewService = {
       } = productOrPayload;
 
       productId = id;
-      payload = { rating, comment, title };
+      payload = {
+        rating,
+        comment,
+        title,
+      };
     } else {
       productId = productOrPayload;
       payload = reviewData;
@@ -49,6 +64,7 @@ const reviewService = {
     return data;
   },
 
+  // Admin: Get all reviews
   async getAllReviews(params = {}) {
     const { data } = await api.get(
       '/reviews/admin/all',
@@ -58,15 +74,20 @@ const reviewService = {
     return data;
   },
 
+  // Admin: Approve, reject, feature or update review
   async updateReviewStatus(id, status, isFeatured) {
-    const { data } = await api.patch(`/reviews/${id}/status`, {
-      ...(status !== undefined && { status }),
-      ...(isFeatured !== undefined && { isFeatured }),
-    });
+    const { data } = await api.patch(
+      `/reviews/${id}/status`,
+      {
+        ...(status !== undefined && { status }),
+        ...(isFeatured !== undefined && { isFeatured }),
+      }
+    );
 
     return data;
   },
 
+  // Admin: Reply to customer review
   async replyToReview(id, reply) {
     const { data } = await api.post(
       `/reviews/${id}/reply`,
@@ -76,8 +97,11 @@ const reviewService = {
     return data;
   },
 
+  // Admin: Delete review
   async deleteReview(id) {
-    const { data } = await api.delete(`/reviews/${id}`);
+    const { data } = await api.delete(
+      `/reviews/${id}`
+    );
 
     return data;
   },

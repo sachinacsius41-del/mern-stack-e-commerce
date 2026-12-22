@@ -3,6 +3,7 @@ import { Router } from 'express';
 
 import {
   getProductReviews,
+  getPublicReviews,
   createReview,
   getAllReviews,
   updateReviewStatus,
@@ -15,8 +16,11 @@ import { adminOnly } from '../middleware/adminMiddleware.js';
 
 const router = Router();
 
-// Customer routes
+// Public customer review routes
+router.get('/public', getPublicReviews);
 router.get('/product/:productId', getProductReviews);
+
+// Customer review submission
 router.post('/product/:productId', protect, createReview);
 
 // Admin routes

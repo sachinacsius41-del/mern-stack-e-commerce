@@ -39,6 +39,7 @@ const bannerPositions = [
   { value: 'wishlist', label: 'Wishlist Page' },
   { value: 'addresses', label: 'Addresses Page' },
   { value: 'profile', label: 'Profile Page' },
+  { value: 'reviews', label: 'Reviews Page' },
   { value: 'order-success', label: 'Order Success Page' },
 ];
 

@@ -2,15 +2,18 @@
 import api from '../store/api/apiSlice';
 
 const bannerService = {
-  // Public banners for customer-facing pages
-  async getShopBanners() {
+  // Public banners for any customer-facing page
+  async getPublicBanners(position) {
     const { data } = await api.get('/banners', {
-      params: {
-        position: 'shop',
-      },
+      params: { position },
     });
 
     return data;
+  },
+
+  // Public banners for Shop page
+  async getShopBanners() {
+    return this.getPublicBanners('shop');
   },
 
   // Admin: get all banners

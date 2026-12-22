@@ -36,6 +36,7 @@ import ProductDetails from '../pages/customer/ProductDetails';
 import Profile from '../pages/customer/Profile';
 import Shop from '../pages/customer/Shop';
 import Wishlist from '../pages/customer/Wishlist';
+import CustomerReviews from '../pages/customer/Reviews';
 
 // Admin dashboard pages
 import Dashboard from '../pages/admin/Dashboard';
@@ -57,7 +58,7 @@ import Customers from '../pages/admin/Customers';
 import Enquiries from '../pages/admin/Enquiries';
 import Inventory from '../pages/admin/Inventory';
 import Reports from '../pages/admin/Reports';
-import Reviews from '../pages/admin/Reviews';
+import AdminReviews from '../pages/admin/Reviews';
 import Settings from '../pages/admin/Settings';
 
 function AppRoutes() {
@@ -105,7 +106,9 @@ function AppRoutes() {
 
       <Route element={<MainLayout />}>
         <Route path="/" element={<Home />} />
+
         <Route path="/about" element={<About />} />
+
         <Route path="/shop" element={<Shop />} />
 
         <Route
@@ -123,6 +126,12 @@ function AppRoutes() {
           element={<Contact />}
         />
 
+        {/* Public customer reviews */}
+        <Route
+          path="/reviews"
+          element={<CustomerReviews />}
+        />
+
         {/* Protected customer account routes */}
         <Route
           element={
@@ -130,11 +139,17 @@ function AppRoutes() {
           }
         >
           <Route path="/account" element={<Account />} />
+
           <Route path="/profile" element={<Profile />} />
+
           <Route path="/addresses" element={<Addresses />} />
+
           <Route path="/cart" element={<Cart />} />
+
           <Route path="/checkout" element={<Checkout />} />
+
           <Route path="/wishlist" element={<Wishlist />} />
+
           <Route path="/my-orders" element={<MyOrders />} />
 
           <Route
@@ -240,9 +255,10 @@ function AppRoutes() {
             element={<Enquiries />}
           />
 
+          {/* Admin Reviews */}
           <Route
             path="reviews"
-            element={<Reviews />}
+            element={<AdminReviews />}
           />
 
           {/* Analytics and Settings */}

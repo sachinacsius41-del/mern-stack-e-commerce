@@ -11,10 +11,10 @@ import {
   ShieldX,
   Sparkles,
   Trash2,
-  UserRound,
   Package,
   CalendarDays,
   Award,
+  UserRound,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import reviewService from '../../services/reviewService';
@@ -50,9 +50,40 @@ function RatingStars({ rating = 0 }) {
           }
         />
       ))}
+
       <span className="ml-1 text-xs font-semibold text-[#514940]">
         {value}/5
       </span>
+    </div>
+  );
+}
+
+function CustomerAvatar({ user }) {
+  const [imageFailed, setImageFailed] = useState(false);
+
+  const name = user?.name || 'Customer';
+  const avatar = user?.avatar;
+
+  const initials = name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0))
+    .join('')
+    .toUpperCase() || 'C';
+
+  return (
+    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#e9e4dc] bg-[#f5eee6] font-serif text-base font-semibold text-[#a37547] shadow-sm">
+      {avatar && !imageFailed ? (
+        <img
+          src={avatar}
+          alt={`${name}'s profile`}
+          className="h-full w-full object-cover"
+          onError={() => setImageFailed(true)}
+        />
+      ) : (
+        initials
+      )}
     </div>
   );
 }
@@ -129,9 +160,11 @@ export default function Reviews() {
 
     try {
       await reviewService.deleteReview(id);
+
       setItems((current) =>
         current.filter((item) => item._id !== id)
       );
+
       toast.success('Review deleted');
     } catch (error) {
       toast.error(
@@ -315,18 +348,22 @@ export default function Reviews() {
                   {/* Review heading */}
                   <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                     <div className="flex min-w-0 items-start gap-3">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#f5eee6] font-serif text-base font-semibold text-[#a37547]">
-                        {(review.user?.name || 'C')
-                          .charAt(0)
-                          .toUpperCase()}
-                      </div>
+
+                      {/* Customer profile picture */}
+                      <CustomerAvatar user={review.user} />
 
                       <div className="min-w-0">
                         <h3 className="font-semibold text-[#29231f]">
                           {review.user?.name || 'Customer'}
                         </h3>
 
-                        <p className="mt-1 flex items-center gap-1.5 text-xs text-[#858078]">
+                        {review.user?.email && (
+                          <p className="mt-1 truncate text-xs text-[#999188]">
+                            {review.user.email}
+                          </p>
+                        )}
+
+                        <p className="mt-2 flex items-center gap-1.5 text-xs text-[#858078]">
                           <Package size={13} className="text-[#a37547]" />
                           {review.product?.name || 'Product'}
                         </p>
@@ -364,7 +401,7 @@ export default function Reviews() {
                   </div>
 
                   {/* Review content */}
-                  <div className="mt-5 sm:ml-14">
+                  <div className="mt-5 sm:ml-15">
                     {review.title && (
                       <h4 className="font-serif text-lg font-semibold text-[#29231f]">
                         {review.title}
@@ -403,7 +440,10 @@ export default function Reviews() {
                       {review.status !== 'approved' && (
                         <button
                           type="button"
-                          disabled={updatingId === review._id || deletingId === review._id}
+                          disabled={
+                            updatingId === review._id ||
+                            deletingId === review._id
+                          }
                           onClick={() =>
                             update(review._id, { status: 'approved' })
                           }
@@ -417,7 +457,10 @@ export default function Reviews() {
                       {review.status !== 'rejected' && (
                         <button
                           type="button"
-                          disabled={updatingId === review._id || deletingId === review._id}
+                          disabled={
+                            updatingId === review._id ||
+                            deletingId === review._id
+                          }
                           onClick={() =>
                             update(review._id, { status: 'rejected' })
                           }
@@ -430,7 +473,10 @@ export default function Reviews() {
 
                       <button
                         type="button"
-                        disabled={updatingId === review._id || deletingId === review._id}
+                        disabled={
+                          updatingId === review._id ||
+                          deletingId === review._id
+                        }
                         onClick={() =>
                           update(review._id, {
                             isFeatured: !review.isFeatured,
@@ -444,7 +490,10 @@ export default function Reviews() {
 
                       <button
                         type="button"
-                        disabled={updatingId === review._id || deletingId === review._id}
+                        disabled={
+                          updatingId === review._id ||
+                          deletingId === review._id
+                        }
                         onClick={() => remove(review._id)}
                         className="inline-flex items-center gap-2 rounded-lg border border-[#e9e4dc] bg-white px-3.5 py-2.5 text-xs font-semibold text-[#777067] transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
                       >

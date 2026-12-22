@@ -54,6 +54,7 @@ export const getProductReviews = asyncHandler(async (req, res) => {
   const [reviews, total] = await Promise.all([
     Review.find(filter)
       .populate('user', 'name avatar')
+      .populate('product', 'name slug')
       .sort({ isFeatured: -1, createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(limit),
@@ -73,16 +74,61 @@ export const getProductReviews = asyncHandler(async (req, res) => {
   });
 });
 
+// Public: Get all approved customer reviews
+export const getPublicReviews = asyncHandler(async (req, res) => {
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 12));
+
+  const filter = {
+    status: 'approved',
+  };
+
+  const [reviews, total, ratingStats] = await Promise.all([
+    Review.find(filter)
+      .populate('user', 'name avatar')
+      .populate('product', 'name slug')
+      .sort({ isFeatured: -1, createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+
+    Review.countDocuments(filter),
+
+    Review.aggregate([
+      { $match: filter },
+      {
+        $group: {
+          _id: null,
+          average: { $avg: '$rating' },
+          count: { $sum: 1 },
+        },
+      },
+    ]),
+  ]);
+
+  const stats = {
+    averageRating: Number(
+      (ratingStats[0]?.average || 0).toFixed(1)
+    ),
+    totalReviews: ratingStats[0]?.count || 0,
+  };
+
+  res.status(200).json({
+    success: true,
+    reviews,
+    stats,
+    pagination: {
+      page,
+      limit,
+      total,
+      pages: Math.ceil(total / limit),
+    },
+  });
+});
+
 // Create product review
 export const createReview = asyncHandler(async (req, res) => {
-  // Accept common payload field names
   const body = req.body || {};
-
-  console.log('Review submission received:', {
-    body,
-    productId: req.params.productId,
-    userId: req.user?._id,
-  });
 
   const rating = body.rating ?? body.stars;
   const comment =
@@ -93,7 +139,6 @@ export const createReview = asyncHandler(async (req, res) => {
     body.message;
 
   const title = body.title || '';
-
   const productId = req.params.productId;
 
   if (!req.user?._id) {
@@ -137,7 +182,6 @@ export const createReview = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Product not found.');
   }
 
-  // Only customers with delivered orders can review
   const hasPurchased = await Order.exists({
     user: req.user._id,
     'items.product': productId,
@@ -189,7 +233,7 @@ export const getAllReviews = asyncHandler(async (req, res) => {
 
   const [reviews, total] = await Promise.all([
     Review.find(filter)
-      .populate('user', 'name email')
+      .populate('user', 'name email avatar')
       .populate('product', 'name slug')
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)

@@ -1,3 +1,4 @@
+
 import mongoose from 'mongoose';
 
 export const BANNER_POSITIONS = [
@@ -12,6 +13,7 @@ export const BANNER_POSITIONS = [
   'contact',
   'orders',
   'wishlist',
+  'reviews',
 ];
 
 const bannerSchema = new mongoose.Schema(
@@ -22,61 +24,51 @@ const bannerSchema = new mongoose.Schema(
       trim: true,
       maxlength: 100,
     },
-
     subtitle: {
       type: String,
       default: '',
       trim: true,
       maxlength: 200,
     },
-
     image: {
       type: String,
       required: true,
       trim: true,
     },
-
     mobileImage: {
       type: String,
       default: '',
       trim: true,
     },
-
     link: {
       type: String,
       default: '',
       trim: true,
     },
-
     buttonText: {
       type: String,
       default: 'Shop Now',
       trim: true,
     },
-
     position: {
       type: String,
       enum: BANNER_POSITIONS,
       default: 'home',
       index: true,
     },
-
     sortOrder: {
       type: Number,
       default: 0,
       min: 0,
     },
-
     startsAt: {
       type: Date,
       default: null,
     },
-
     endsAt: {
       type: Date,
       default: null,
     },
-
     isActive: {
       type: Boolean,
       default: true,
