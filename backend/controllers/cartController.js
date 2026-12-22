@@ -16,9 +16,11 @@ const getOrCreateCart = async (userId) =>
     { returnDocument: 'after', upsert: true }
   );
 
-// Format cart response
+
+// Format cart response - latest added product first
 const formatCart = (cart) => {
-  const items = cart.items
+  const items = [...cart.items]
+    .reverse()
     .filter(
       (item) =>
         item.product &&
@@ -55,6 +57,7 @@ const formatCart = (cart) => {
     totalItems,
   };
 };
+
 
 // ========================================
 // GET CART

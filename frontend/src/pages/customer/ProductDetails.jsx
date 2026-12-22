@@ -7,6 +7,7 @@ import {
   Plus,
   ShoppingBag,
   LoaderCircle,
+  Check,
 } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
@@ -86,12 +87,14 @@ function getCartData(response) {
 
 function getCartProductId(item) {
   const product = item?.product;
+  const productId = item?.productId;
 
   return String(
     product?._id ||
     product?.id ||
-    item?.productId?._id ||
-    item?.productId ||
+    productId?._id ||
+    productId?.id ||
+    productId ||
     ''
   );
 }
@@ -156,7 +159,12 @@ function mapMiniCartItem(item) {
     quantity: Number(item?.quantity || item?.qty || 1),
     stock: Math.max(
       1,
-      Number(cartProduct?.stock ?? cartProduct?.stockQuantity ?? item?.stock ?? 99)
+      Number(
+        cartProduct?.stock ??
+        cartProduct?.stockQuantity ??
+        item?.stock ??
+        99
+      )
     ),
   };
 }
@@ -183,12 +191,12 @@ function ProductDetails() {
   const [reviews, setReviews] = useState([]);
   const [banner, setBanner] = useState(null);
 
-  // Mini cart stores every product currently in the cart.
   const [miniCartItems, setMiniCartItems] = useState([]);
   const [addingToCart, setAddingToCart] = useState(false);
+  const [addedToBag, setAddedToBag] = useState(false);
   const [updatingMiniCartId, setUpdatingMiniCartId] = useState('');
 
-  // Fetch product page banner
+  // Fetch product banner.
   const fetchBanner = useCallback(async () => {
     try {
       const response = await api.get('/banners', {
@@ -226,6 +234,7 @@ function ProductDetails() {
     };
   }, [fetchBanner]);
 
+  // Fetch product details.
   useEffect(() => {
     if (id) {
       dispatch(fetchProductById(id));
@@ -236,6 +245,7 @@ function ProductDetails() {
     };
   }, [dispatch, id]);
 
+  // Fetch product reviews.
   useEffect(() => {
     const currentProductId = product?._id;
 
@@ -262,9 +272,10 @@ function ProductDetails() {
     };
   }, [product?._id]);
 
-  // Reset the product-page quantity when navigating to another product.
+  // Reset product-specific states.
   useEffect(() => {
     setQuantity(1);
+    setAddedToBag(false);
   }, [id]);
 
   const productId = String(product?._id || '');
@@ -283,120 +294,140 @@ function ProductDetails() {
     image: banner?.mobileImage,
   });
 
-  // Add product and refresh the complete cart for the shared mini cart.
+  // Add product and always place the latest product at the top.
+  const handleAddToCart = async () => {
+    if (!isAuthenticated) {
+      toast.error('Please login to add products to your bag.');
+      return;
+    }
 
-const handleAddToCart = async () => {
-  if (!isAuthenticated) {
-    toast.error('Please login to add products to your bag.');
-    return;
-  }
+    if (!product?._id || addingToCart) return;
 
-  if (!product?._id || addingToCart) return;
+    if (stock <= 0) {
+      toast.error('This product is currently out of stock.');
+      return;
+    }
 
-  if (stock <= 0) {
-    toast.error('This product is currently out of stock.');
-    return;
-  }
-
-  const selectedQuantity = Math.min(
-    Math.max(1, quantity),
-    stock
-  );
-
-  // Open MiniCart immediately with the selected product.
-  setMiniCartItems((current) => {
-    const existing = current.find(
-      (item) => item.productId === productId
+    const selectedQuantity = Math.min(
+      Math.max(1, quantity),
+      stock
     );
 
-    if (existing) {
-      return current.map((item) =>
-        item.productId === productId
-          ? {
-              ...item,
-              quantity: existing.quantity + selectedQuantity,
-            }
-          : item
+    const optimisticItem = {
+      itemId: '',
+      productId,
+      name: product.name || 'Selected product',
+      image: getProductImage(product),
+      price,
+      quantity: selectedQuantity,
+      stock: Math.max(1, stock),
+    };
+
+    setAddedToBag(true);
+    setQuantity(1);
+    setAddingToCart(true);
+
+    // Immediately move the newly added product to first position.
+    setMiniCartItems((current) => {
+      const existingItem = current.find(
+        (item) => String(item.productId) === productId
       );
-    }
 
-    return [
-      ...current,
-      {
-        itemId: '',
-        productId,
-        name: product.name || 'Selected product',
-        image: getProductImage(product),
-        price,
-        quantity: selectedQuantity,
-        stock: Math.max(1, stock),
-      },
-    ];
-  });
+      const remainingItems = current.filter(
+        (item) => String(item.productId) !== productId
+      );
 
-  setQuantity(1);
-  setAddingToCart(true);
+      const latestItem = existingItem
+        ? {
+            ...existingItem,
+            ...optimisticItem,
+            itemId: existingItem.itemId,
+            quantity:
+              Number(existingItem.quantity || 0) +
+              selectedQuantity,
+          }
+        : optimisticItem;
 
-  try {
-    const response = await dispatch(
-      addCartItem({
-        productId: product._id,
-        quantity: selectedQuantity,
-      })
-    ).unwrap();
+      return [latestItem, ...remainingItems];
+    });
 
-    // Use the add response immediately if it contains cart items.
-    const cart = getCartData(response);
-    const cartItems = Array.isArray(cart.items) ? cart.items : [];
+    try {
+      const response = await dispatch(
+        addCartItem({
+          productId: product._id,
+          quantity: selectedQuantity,
+        })
+      ).unwrap();
 
-    if (cartItems.length > 0) {
-      const mappedItems = cartItems
-        .map(mapMiniCartItem)
-        .filter((item) => item.productId);
+      const cart = getCartData(response);
 
-      if (mappedItems.length > 0) {
-        setMiniCartItems(mappedItems);
-      }
-    }
+      const cartItems = Array.isArray(cart.items)
+        ? cart.items
+        : [];
 
-    // Refresh Redux cart in the background. Don't wait for it.
-    dispatch(fetchCart())
-      .unwrap()
-      .then((cartResponse) => {
-        const refreshedCart = getCartData(cartResponse);
-        const refreshedItems = Array.isArray(refreshedCart.items)
-          ? refreshedCart.items
-          : [];
-
-        const mappedItems = refreshedItems
+      if (cartItems.length > 0) {
+        const mappedItems = cartItems
           .map(mapMiniCartItem)
           .filter((item) => item.productId);
 
-        if (mappedItems.length > 0) {
-          setMiniCartItems((current) =>
-            current.length > 0 ? mappedItems : current
+        // Preserve latest added product at the top.
+        setMiniCartItems((current) => {
+          const latestLocalItem = current.find(
+            (item) => String(item.productId) === productId
           );
-        }
-      })
-      .catch((error) => {
+
+          const latestServerItem = mappedItems.find(
+            (item) => String(item.productId) === productId
+          );
+
+          const latestItem =
+            latestServerItem ||
+            latestLocalItem ||
+            optimisticItem;
+
+          const otherItems = mappedItems.filter(
+            (item) => String(item.productId) !== productId
+          );
+
+          return [
+            {
+              ...latestItem,
+              itemId:
+                latestServerItem?.itemId ||
+                latestLocalItem?.itemId ||
+                '',
+            },
+            ...otherItems,
+          ];
+        });
+      }
+
+      // Refresh Redux cart in background.
+      // Do not replace MiniCart order with this response.
+      dispatch(fetchCart()).catch((error) => {
         console.error('Background cart refresh failed:', error);
       });
 
-  } catch (error) {
-    setMiniCartItems([]);
+    } catch (error) {
+      setMiniCartItems((current) =>
+        current.filter(
+          (item) => String(item.productId) !== productId
+        )
+      );
 
-    toast.error(
-      typeof error === 'string'
-        ? error
-        : error?.message || 'Unable to add product.'
-    );
-  } finally {
-    setAddingToCart(false);
-  }
-};
+      setAddedToBag(false);
 
+      toast.error(
+        typeof error === 'string'
+          ? error
+          : error?.message || 'Unable to add product.'
+      );
+    } finally {
+      setAddingToCart(false);
+    }
+  };
 
-  // Change quantity for one specific mini-cart item.
+  // Optimistic MiniCart quantity update.
   const handleMiniCartQuantity = async (itemId, change) => {
     const selectedItem = miniCartItems.find(
       (item) => item.itemId === itemId
@@ -404,7 +435,11 @@ const handleAddToCart = async () => {
 
     if (!selectedItem?.itemId || updatingMiniCartId) return;
 
-    const newQuantity = Number(selectedItem.quantity || 1) + change;
+    const previousQuantity = Number(
+      selectedItem.quantity || 1
+    );
+
+    const newQuantity = previousQuantity + change;
 
     if (newQuantity < 1) return;
 
@@ -412,6 +447,15 @@ const handleAddToCart = async () => {
       toast.error('You have reached the available stock.');
       return;
     }
+
+    // Update UI immediately.
+    setMiniCartItems((current) =>
+      current.map((item) =>
+        item.itemId === itemId
+          ? { ...item, quantity: newQuantity }
+          : item
+      )
+    );
 
     setUpdatingMiniCartId(itemId);
 
@@ -423,14 +467,16 @@ const handleAddToCart = async () => {
         })
       ).unwrap();
 
+    } catch (error) {
+      // Restore quantity if API request fails.
       setMiniCartItems((current) =>
         current.map((item) =>
           item.itemId === itemId
-            ? { ...item, quantity: newQuantity }
+            ? { ...item, quantity: previousQuantity }
             : item
         )
       );
-    } catch (error) {
+
       toast.error(
         typeof error === 'string'
           ? error
@@ -469,7 +515,9 @@ const handleAddToCart = async () => {
     const currentProductId = product?._id;
 
     if (!isValidObjectId(currentProductId)) {
-      toast.error('Invalid product ID. Please reload the product page.');
+      toast.error(
+        'Invalid product ID. Please reload the product page.'
+      );
       return;
     }
 
@@ -497,7 +545,8 @@ const handleAddToCart = async () => {
       });
 
       toast.success(
-        result.message || 'Review submitted and awaiting approval.'
+        result.message ||
+        'Review submitted and awaiting approval.'
       );
     } catch (error) {
       toast.error(
@@ -519,7 +568,9 @@ const handleAddToCart = async () => {
   if (!product) {
     return (
       <div className="mx-auto max-w-4xl px-5 py-24 text-center">
-        <h1 className="text-2xl font-light">Product not found</h1>
+        <h1 className="text-2xl font-light">
+          Product not found
+        </h1>
 
         <Link
           to="/shop"
@@ -593,7 +644,9 @@ const handleAddToCart = async () => {
             Shop
           </Link>
           {' / '}
-          <span className="text-neutral-900">{product.name}</span>
+          <span className="text-neutral-900">
+            {product.name}
+          </span>
         </div>
 
         {/* Product Details */}
@@ -662,7 +715,9 @@ const handleAddToCart = async () => {
                     <button
                       type="button"
                       onClick={() =>
-                        setQuantity((value) => Math.max(1, value - 1))
+                        setQuantity((value) =>
+                          Math.max(1, value - 1)
+                        )
                       }
                       aria-label="Decrease quantity"
                       disabled={quantity <= 1}
@@ -696,16 +751,31 @@ const handleAddToCart = async () => {
                     onClick={handleAddToCart}
                     fullWidth
                     disabled={addingToCart}
-                    className="flex-1"
+                    className={`flex-1 transition-all duration-200 ${
+                      addedToBag ? 'bg-[#a37547]' : ''
+                    }`}
                     startIcon={
-                      addingToCart ? (
-                        <LoaderCircle size={17} className="animate-spin" />
+                      addedToBag ? (
+                        <Check
+                          size={19}
+                          strokeWidth={3}
+                          className="text-blue-400"
+                        />
+                      ) : addingToCart ? (
+                        <LoaderCircle
+                          size={17}
+                          className="animate-spin"
+                        />
                       ) : (
                         <ShoppingBag size={17} />
                       )
                     }
                   >
-                    {addingToCart ? 'ADDING...' : 'ADD TO BAG'}
+                    {addedToBag
+                      ? 'ADDED TO BAG'
+                      : addingToCart
+                        ? 'ADDING...'
+                        : 'ADD TO BAG'}
                   </Button>
 
                   <button
@@ -717,7 +787,9 @@ const handleAddToCart = async () => {
                     <Heart
                       size={19}
                       fill={isWishlisted ? 'currentColor' : 'none'}
-                      className={isWishlisted ? 'text-red-600' : ''}
+                      className={
+                        isWishlisted ? 'text-red-600' : ''
+                      }
                     />
                   </button>
                 </div>
@@ -741,7 +813,7 @@ const handleAddToCart = async () => {
         </div>
       </div>
 
-      {/* Shared MAISON mini cart */}
+      {/* Shared MAISON MiniCart */}
       <MiniCart
         items={miniCartItems}
         onClose={() => setMiniCartItems([])}
