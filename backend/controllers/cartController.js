@@ -13,7 +13,7 @@ const getOrCreateCart = async (userId) =>
   Cart.findOneAndUpdate(
     { user: userId },
     { $setOnInsert: { user: userId, items: [] } },
-    { new: true, upsert: true }
+    { returnDocument: 'after', upsert: true }
   );
 
 // Format cart response

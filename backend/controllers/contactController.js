@@ -52,7 +52,7 @@ export const updateContactStatus = asyncHandler(async (req, res) => {
   const contact = await Contact.findByIdAndUpdate(
     req.params.id,
     { status },
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   );
 
   if (!contact) throw new ApiError(404, 'Contact message not found.');

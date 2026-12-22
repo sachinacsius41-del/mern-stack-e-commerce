@@ -127,7 +127,7 @@ export const updateBanner = asyncHandler(async (req, res) => {
     req.params.id,
     { $set: payload },
     {
-      new: true,
+      returnDocument: 'after',
       runValidators: true,
     },
   );

@@ -25,6 +25,7 @@
     "multer": "^2.0.2",
     "nodemailer": "^10.6.7",
     "razorpay": "^2.9.6",
+    "resend": "^6.50.1",
     "zod": "^4.1.12"
   },
   "devDependencies": {

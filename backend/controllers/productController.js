@@ -336,7 +336,7 @@ export const updateProduct = asyncHandler(async (req, res) => {
     productId,
     { $set: data },
     {
-      new: true,
+      returnDocument: 'after',
       runValidators: true,
     }
   );

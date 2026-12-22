@@ -234,7 +234,7 @@ export const updateReviewStatus = asyncHandler(async (req, res) => {
   const review = await Review.findByIdAndUpdate(
     req.params.id,
     { $set: updates },
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   );
 
   if (!review) {
@@ -266,7 +266,7 @@ export const replyToReview = asyncHandler(async (req, res) => {
         repliedAt: new Date(),
       },
     },
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   );
 
   if (!review) {

@@ -62,7 +62,7 @@ export const updateAddress = asyncHandler(async (req, res) => {
   const address = await Address.findOneAndUpdate(
     { _id: req.params.id, user: req.user._id },
     { $set: data },
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   );
 
   if (!address) throw new ApiError(404, 'Address not found.');

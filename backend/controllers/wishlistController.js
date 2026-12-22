@@ -8,7 +8,7 @@ const getOrCreateWishlist = async (userId) =>
   Wishlist.findOneAndUpdate(
     { user: userId },
     { $setOnInsert: { user: userId, products: [] } },
-    { new: true, upsert: true }
+    { returnDocument: 'after', upsert: true }
   );
 
 export const getWishlist = asyncHandler(async (req, res) => {

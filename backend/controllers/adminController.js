@@ -143,7 +143,7 @@ export const updateUserStatus = asyncHandler(async (req, res) => {
       isBlocked,
     },
     {
-      new: true,
+      returnDocument: 'after',
       runValidators: true,
     }
   );
