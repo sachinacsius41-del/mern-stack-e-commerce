@@ -284,67 +284,117 @@ function ProductDetails() {
   });
 
   // Add product and refresh the complete cart for the shared mini cart.
-  const handleAddToCart = async () => {
-    if (!isAuthenticated) {
-      toast.error('Please login to add products to your bag.');
-      return;
-    }
 
-    if (!product?._id || addingToCart) return;
+const handleAddToCart = async () => {
+  if (!isAuthenticated) {
+    toast.error('Please login to add products to your bag.');
+    return;
+  }
 
-    if (stock <= 0) {
-      toast.error('This product is currently out of stock.');
-      return;
-    }
+  if (!product?._id || addingToCart) return;
 
-    const selectedQuantity = Math.min(
-      Math.max(1, quantity),
-      stock
+  if (stock <= 0) {
+    toast.error('This product is currently out of stock.');
+    return;
+  }
+
+  const selectedQuantity = Math.min(
+    Math.max(1, quantity),
+    stock
+  );
+
+  // Open MiniCart immediately with the selected product.
+  setMiniCartItems((current) => {
+    const existing = current.find(
+      (item) => item.productId === productId
     );
 
-    setAddingToCart(true);
+    if (existing) {
+      return current.map((item) =>
+        item.productId === productId
+          ? {
+              ...item,
+              quantity: existing.quantity + selectedQuantity,
+            }
+          : item
+      );
+    }
 
-    try {
-      await dispatch(
-        addCartItem({
-          productId: product._id,
-          quantity: selectedQuantity,
-        })
-      ).unwrap();
+    return [
+      ...current,
+      {
+        itemId: '',
+        productId,
+        name: product.name || 'Selected product',
+        image: getProductImage(product),
+        price,
+        quantity: selectedQuantity,
+        stock: Math.max(1, stock),
+      },
+    ];
+  });
 
-      const cartResponse = await dispatch(fetchCart()).unwrap();
-      const cart = getCartData(cartResponse);
-      const cartItems = Array.isArray(cart.items) ? cart.items : [];
+  setQuantity(1);
+  setAddingToCart(true);
 
+  try {
+    const response = await dispatch(
+      addCartItem({
+        productId: product._id,
+        quantity: selectedQuantity,
+      })
+    ).unwrap();
+
+    // Use the add response immediately if it contains cart items.
+    const cart = getCartData(response);
+    const cartItems = Array.isArray(cart.items) ? cart.items : [];
+
+    if (cartItems.length > 0) {
       const mappedItems = cartItems
         .map(mapMiniCartItem)
         .filter((item) => item.productId);
 
-      // Keep the current product visible if the API response is not populated.
-      if (!mappedItems.some((item) => item.productId === productId)) {
-        mappedItems.push({
-          itemId: '',
-          productId,
-          name: product.name || 'Selected product',
-          image: getProductImage(product),
-          price,
-          quantity: selectedQuantity,
-          stock: Math.max(1, stock),
-        });
+      if (mappedItems.length > 0) {
+        setMiniCartItems(mappedItems);
       }
-
-      setMiniCartItems(mappedItems);
-      setQuantity(1);
-    } catch (error) {
-      toast.error(
-        typeof error === 'string'
-          ? error
-          : error?.message || 'Unable to add product.'
-      );
-    } finally {
-      setAddingToCart(false);
     }
-  };
+
+    // Refresh Redux cart in the background. Don't wait for it.
+    dispatch(fetchCart())
+      .unwrap()
+      .then((cartResponse) => {
+        const refreshedCart = getCartData(cartResponse);
+        const refreshedItems = Array.isArray(refreshedCart.items)
+          ? refreshedCart.items
+          : [];
+
+        const mappedItems = refreshedItems
+          .map(mapMiniCartItem)
+          .filter((item) => item.productId);
+
+        if (mappedItems.length > 0) {
+          setMiniCartItems((current) =>
+            current.length > 0 ? mappedItems : current
+          );
+        }
+      })
+      .catch((error) => {
+        console.error('Background cart refresh failed:', error);
+      });
+
+  } catch (error) {
+    setMiniCartItems([]);
+
+    toast.error(
+      typeof error === 'string'
+        ? error
+        : error?.message || 'Unable to add product.'
+    );
+  } finally {
+    setAddingToCart(false);
+  }
+};
+
 
   // Change quantity for one specific mini-cart item.
   const handleMiniCartQuantity = async (itemId, change) => {
