@@ -1,4 +1,3 @@
-
 import User from '../models/User.js';
 import Product from '../models/Product.js';
 import Order from '../models/Order.js';
@@ -18,14 +17,31 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
     recentOrders,
   ] = await Promise.all([
     User.countDocuments({ role: 'customer' }),
+
     Product.countDocuments(),
+
     Order.countDocuments(),
+
     Category.countDocuments(),
+
     Review.countDocuments({ status: 'pending' }),
+
     Order.aggregate([
-      { $match: { paymentStatus: 'paid' } },
-      { $group: { _id: null, revenue: { $sum: '$total' } } },
+      {
+        $match: {
+          paymentStatus: 'paid',
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          revenue: {
+            $sum: '$totalAmount',
+          },
+        },
+      },
     ]),
+
     Order.find()
       .sort({ createdAt: -1 })
       .limit(8)
@@ -67,13 +83,19 @@ export const getUsers = asyncHandler(async (req, res) => {
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(limit),
+
     User.countDocuments(filter),
   ]);
 
   res.status(200).json({
     success: true,
     users,
-    pagination: { page, limit, total, pages: Math.ceil(total / limit) },
+    pagination: {
+      page,
+      limit,
+      total,
+      pages: Math.ceil(total / limit),
+    },
   });
 });
 
@@ -90,7 +112,9 @@ export const updateUserStatus = asyncHandler(async (req, res) => {
     { new: true }
   );
 
-  if (!user) throw new ApiError(404, 'Customer not found.');
+  if (!user) {
+    throw new ApiError(404, 'Customer not found.');
+  }
 
   res.status(200).json({
     success: true,
