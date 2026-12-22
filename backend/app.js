@@ -29,14 +29,30 @@ import reviewRoutes from './routes/reviewRoutes.js';
 
 const app = express();
 
-// Trust Render reverse proxy for client IP detection.
 app.set('trust proxy', 1);
 
+// Allowed frontend origins
 const allowedOrigins = [
   'http://localhost:5173',
   'https://mern-stack-e-commerce-cloth.vercel.app',
   process.env.CLIENT_URL,
 ].filter(Boolean);
+
+// Allow only your Vercel project deployments.
+const isAllowedVercelPreview = (origin) => {
+  try {
+    const url = new URL(origin);
+
+    return (
+      url.protocol === 'https:' &&
+      /^mern-stack-e-commerce-[a-z0-9-]+-sachinacsius41-4359\.vercel\.app$/i.test(
+        url.hostname
+      )
+    );
+  } catch {
+    return false;
+  }
+};
 
 // Security
 app.use(helmet());
@@ -45,25 +61,30 @@ app.use(helmet());
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow requests without Origin (server-to-server and health checks).
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!origin) {
+        return callback(null, true);
+      }
+
+      if (
+        allowedOrigins.includes(origin) ||
+        isAllowedVercelPreview(origin)
+      ) {
         return callback(null, true);
       }
 
       return callback(new Error(`CORS blocked origin: ${origin}`));
     },
     credentials: true,
-  }),
+  })
 );
 
 app.use(cookieParser());
 
-// Razorpay webhook must receive the raw request body.
-// Register before express.json().
+// Razorpay webhook - raw body must be registered before JSON parsing.
 app.post(
   '/api/payments/webhook',
   express.raw({ type: 'application/json' }),
-  handleRazorpayWebhook,
+  handleRazorpayWebhook
 );
 
 // Request body parsing
