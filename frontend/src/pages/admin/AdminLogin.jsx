@@ -11,7 +11,6 @@ import {
   EyeOff,
   ArrowRight,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
 
 import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
@@ -152,46 +151,24 @@ export default function AdminLogin() {
   };
 
   const inputClass =
-    'w-full rounded-xl border border-[#e9e4dc] bg-[#faf9f7] py-3.5 pl-11 pr-4 text-sm text-[#29231f] outline-none transition placeholder:text-[#aaa49b] focus:border-[#a37547] focus:bg-white focus:ring-4 focus:ring-[#a37547]/10';
+    'w-full rounded-xl border border-[#e9e4dc] bg-[#faf9f7] py-3 pl-11 pr-4 text-sm text-[#29231f] outline-none transition placeholder:text-[#aaa49b] focus:border-[#a37547] focus:bg-white focus:ring-4 focus:ring-[#a37547]/10';
 
   return (
-    <main className="relative grid min-h-screen place-items-center overflow-hidden bg-[#f7f6f3] px-4 py-10">
+    <main className="relative grid min-h-[80vh] place-items-center overflow-hidden bg-[#f7f6f3] px-4 py-6">
+
       <div className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-[#a37547]/5 blur-3xl" />
 
-      <div className="pointer-events-none absolute -bottom-40 -right-32 h-[500px] w-[500px] rounded-full bg-[#a37547]/5 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-40 -right-32 h-96 w-96 rounded-full bg-[#a37547]/5 blur-3xl" />
 
-      <div className="relative w-full max-w-md">
+      <div className="relative w-full max-w-[500px]">
 
-        {/* BRAND */}
-        <div className="mb-8 text-center">
-          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#29231f] shadow-xl shadow-[#29231f]/15">
-            <span
-              style={{
-                color: '#ffffff',
-                fontFamily: 'Georgia, serif',
-                fontSize: '25px',
-                letterSpacing: '2px',
-              }}
-            >
-              M.
-            </span>
-          </div>
+        <div className="rounded-2xl border border-[#eae5dc] bg-white p-6 shadow-[0_15px_60px_rgba(41,35,31,0.08)] sm:p-7">
 
-          <p className="font-serif text-3xl tracking-[0.25em] text-[#29231f]">
-            MAISON
-          </p>
+          {/* HEADING */}
+          <div className="mb-6">
 
-          <p className="mt-2 text-[10px] font-semibold uppercase tracking-[0.35em] text-[#a37547]">
-            Premium Collection
-          </p>
-        </div>
-
-        {/* LOGIN CARD */}
-        <div className="rounded-2xl border border-[#eae5dc] bg-white p-6 shadow-[0_15px_60px_rgba(41,35,31,0.08)] sm:p-9">
-
-          <div className="mb-8">
-            <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-[#f7f1e9] text-[#a37547]">
-              <ShieldCheck size={22} />
+            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-[#f7f1e9] text-[#a37547]">
+              <ShieldCheck size={21} />
             </div>
 
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#a37547]">
@@ -202,23 +179,24 @@ export default function AdminLogin() {
               Admin Login
             </h1>
 
-            <p className="mt-2 text-sm leading-6 text-[#858078]">
+            <p className="mt-1.5 text-xs leading-5 text-[#858078]">
               Sign in to access your store management dashboard.
             </p>
+
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-5">
+          {/* EMAIL & PASSWORD */}
+          <form onSubmit={handleSubmit} className="space-y-4">
 
-            {/* EMAIL */}
             <div>
-              <label className="mb-2 block text-sm font-semibold text-[#39342f]">
+              <label className="mb-2 block text-xs font-semibold text-[#39342f]">
                 Email address
               </label>
 
               <div className="relative">
                 <Mail
-                  size={17}
-                  className="absolute left-4 top-1/2 -translate-y-1/2 text-[#a39c92]"
+                  size={16}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#a39c92]"
                 />
 
                 <input
@@ -235,16 +213,15 @@ export default function AdminLogin() {
               </div>
             </div>
 
-            {/* PASSWORD */}
             <div>
-              <label className="mb-2 block text-sm font-semibold text-[#39342f]">
+              <label className="mb-2 block text-xs font-semibold text-[#39342f]">
                 Password
               </label>
 
               <div className="relative">
                 <LockKeyhole
-                  size={17}
-                  className="absolute left-4 top-1/2 -translate-y-1/2 text-[#a39c92]"
+                  size={16}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#a39c92]"
                 />
 
                 <input
@@ -256,7 +233,7 @@ export default function AdminLogin() {
                   onChange={(e) =>
                     setForm({ ...form, password: e.target.value })
                   }
-                  className={`${inputClass} pr-12`}
+                  className={`${inputClass} pr-11`}
                 />
 
                 <button
@@ -265,31 +242,30 @@ export default function AdminLogin() {
                   aria-label={
                     showPassword ? 'Hide password' : 'Show password'
                   }
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-[#999187] transition hover:text-[#a37547]"
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#999187] transition hover:text-[#a37547]"
                 >
                   {showPassword ? (
-                    <EyeOff size={18} />
+                    <EyeOff size={17} />
                   ) : (
-                    <Eye size={18} />
+                    <Eye size={17} />
                   )}
                 </button>
               </div>
 
-              <div className="mt-3 flex justify-end">
+              <div className="mt-2.5 flex justify-end">
                 <Link
                   to="/admin/forgot-password"
-                  className="text-xs font-semibold text-[#a37547] transition hover:text-[#29231f]"
+                  className="text-[11px] font-semibold text-[#29231f] transition hover:text-[#a37547]"
                 >
                   Forgot password?
                 </Link>
               </div>
             </div>
 
-            {/* PASSWORD LOGIN */}
             <button
               type="submit"
               disabled={busy}
-              className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-[#29231f] px-5 py-4 text-sm font-semibold text-white shadow-lg shadow-[#29231f]/10 transition duration-300 hover:bg-[#a37547] disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#29231f] px-5 py-3.5 text-sm font-semibold text-white shadow-lg shadow-[#29231f]/10 transition duration-300 hover:bg-[#a37547] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading ? (
                 <>
@@ -299,27 +275,30 @@ export default function AdminLogin() {
               ) : (
                 <>
                   Sign in to dashboard
-                  <ArrowRight size={17} />
+                  <ArrowRight size={16} />
                 </>
               )}
             </button>
+
           </form>
 
           {/* DIVIDER */}
-          <div className="my-6 flex items-center gap-3">
+          <div className="my-5 flex items-center gap-3">
             <span className="h-px flex-1 bg-[#eee9e1]" />
-            <span className="text-[10px] font-semibold tracking-[0.15em] text-[#aaa49b]">
+
+            <span className="text-[9px] font-semibold tracking-[0.15em] text-[#aaa49b]">
               OR CONTINUE WITH
             </span>
+
             <span className="h-px flex-1 bg-[#eee9e1]" />
           </div>
 
-          {/* GOOGLE ADMIN LOGIN */}
+          {/* GOOGLE LOGIN */}
           <button
             type="button"
             onClick={handleGoogleLogin}
             disabled={busy}
-            className="flex w-full items-center justify-center gap-3 rounded-xl border border-[#e9e4dc] bg-white px-5 py-3.5 text-sm font-semibold text-[#29231f] transition duration-300 hover:border-[#a37547] hover:bg-[#faf9f7] disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-3 rounded-xl border border-[#e9e4dc] bg-white px-5 py-3 text-sm font-medium text-[#29231f] transition duration-300 hover:border-[#a37547] hover:bg-[#faf9f7] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {googleLoading ? (
               <span className="h-5 w-5 animate-spin rounded-full border-2 border-[#a37547]/30 border-t-[#a37547]" />
@@ -332,44 +311,23 @@ export default function AdminLogin() {
               : 'Continue with Google'}
           </button>
 
-          {/* SECURITY NOTICE */}
-          <div className="mt-7 flex items-start gap-3 rounded-xl border border-[#eee9e1] bg-[#faf9f7] p-4">
-            <LockKeyhole
-              size={17}
-              className="mt-0.5 shrink-0 text-[#a37547]"
-            />
-
-            <div>
-              <p className="text-xs font-semibold text-[#39342f]">
-                Protected administrator access
-              </p>
-
-              <p className="mt-1 text-xs leading-5 text-[#918b82]">
-                Only authorized administrator accounts can access this dashboard.
-              </p>
-            </div>
-          </div>
+        
 
           {/* CUSTOMER LOGIN */}
-          <div className="mt-7 border-t border-[#eeeae3] pt-6 text-center">
-            <p className="text-sm text-[#858078]">
+          <div className="mt-5 border-t border-[#eeeae3] pt-5 text-center">
+            <p className="text-xs text-[#858078]">
               Shopping with MAISON?
             </p>
 
             <Link
               to="/login"
-              className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-[#a37547] transition hover:text-[#29231f]"
+              className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#29231f] transition hover:text-[#a37547]"
             >
               Customer login
-              <ArrowRight size={14} />
+              <ArrowRight size={13} />
             </Link>
           </div>
-        </div>
 
-        {/* FOOTER */}
-        <div className="mt-7 flex items-center justify-center gap-2 text-xs text-[#a29b91]">
-          <Sparkles size={13} className="text-[#a37547]" />
-          <span>MAISON · Premium Store Management</span>
         </div>
       </div>
     </main>

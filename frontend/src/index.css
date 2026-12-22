@@ -260,8 +260,9 @@ img {
   width: 100%;
 }
 
+
 /* ==========================================
-   MAISON LOGIN — SPLIT LAYOUT
+   MAISON LOGIN — CENTERED LAYOUT
 ========================================== */
 
 .maison-reference-login {
@@ -269,40 +270,48 @@ img {
   align-items: center;
   justify-content: center;
   width: 100%;
-  min-height: 100vh;
-  padding: 35px 3.8%;
-  overflow: hidden;
-  background: linear-gradient(
-    115deg,
-    #bd805d 0%,
-    #a76e68 52%,
-    #855b70 100%
-  );
+  min-height: 80vh;
+  padding: 35px 20px;
+  box-sizing: border-box;
+  background: #F7F6F3;
+  
 }
 
+/* ==========================================
+   MAIN LOGIN CARD
+========================================== */
+
 .maison-reference-frame {
-  display: grid;
-  grid-template-columns: 52% 48%;
-  gap: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
-  max-width: 1550px;
-  min-height: 810px;
-  height: min(88vh, 900px);
-  padding: 17px;
+  max-width: 600px;
+  min-height: 0;
+  height: auto;
+  padding: 40px;
+  box-sizing: border-box;
   overflow: hidden;
-  border-radius: 43px;
+  border: 1px solid rgba(255,255,255,.6);
+  border-radius: 25px;
   background: #f6f7fb;
   box-shadow:
     0 30px 65px rgba(47, 29, 35, .24),
     0 5px 15px rgba(47, 29, 35, .08);
 }
 
+/* ==========================================
+   FORM SECTION
+========================================== */
+
 .maison-reference-form-side {
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 100%;
   min-width: 0;
-  padding: 35px 8%;
+  padding: 10px 20px;
+  box-sizing: border-box;
   background: #f6f7fb;
 }
 
@@ -311,23 +320,25 @@ img {
   max-width: 440px;
 }
 
-/* LOGO */
+/* ==========================================
+   LOGO
+========================================== */
 
 .maison-reference-logo {
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin-bottom: 45px;
+  margin-bottom: 35px;
   color: #29231f;
   font-family: 'Playfair Display', Georgia, serif;
-  font-size: 27px;
+  font-size: 29px;
   font-weight: 600;
   letter-spacing: .22em;
   text-decoration: none;
 }
 
 .maison-reference-logo span {
-  margin-top: 5px;
+  margin-top: 6px;
   color: #a37547;
   font-family: 'DM Sans', sans-serif;
   font-size: 8px;
@@ -335,10 +346,13 @@ img {
   letter-spacing: .34em;
 }
 
-/* HEADING */
+/* ==========================================
+   HEADING
+========================================== */
 
 .maison-reference-heading {
   margin-bottom: 30px;
+  text-align: center;
 }
 
 .maison-reference-heading h1 {
@@ -354,12 +368,14 @@ img {
 .maison-reference-heading p {
   margin: 13px 0 0;
   color: #777781;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.7;
   text-align: center;
 }
 
-/* FORM */
+/* ==========================================
+   FORM
+========================================== */
 
 .maison-reference-form {
   display: flex;
@@ -370,32 +386,38 @@ img {
 .maison-reference-field {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
 }
 
 .maison-reference-field label {
   color: #37343a;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: .06em;
 }
 
 .maison-reference-field input {
+  display: block;
   width: 100%;
-  height: 60px;
-  padding: 0 22px;
-  border: 1px solid transparent;
+  height: 55px;
+  padding: 0 18px;
+  box-sizing: border-box;
+  border: 1px solid #e5dfd5;
   border-radius: 9px;
   outline: none;
   color: #29231f;
   background: #ffffff;
   font-family: 'DM Sans', sans-serif;
   font-size: 13px;
-  transition: all .25s ease;
+  transition: border-color .25s ease, box-shadow .25s ease;
 }
 
 .maison-reference-field input::placeholder {
   color: #9999a0;
+}
+
+.maison-reference-field input:hover {
+  border-color: #cfc3b5;
 }
 
 .maison-reference-field input:focus {
@@ -403,7 +425,9 @@ img {
   box-shadow: 0 0 0 3px rgba(163,117,71,.09);
 }
 
-/* PASSWORD */
+/* ==========================================
+   PASSWORD
+========================================== */
 
 .maison-reference-password {
   position: relative;
@@ -417,7 +441,7 @@ img {
 .maison-reference-password button {
   position: absolute;
   top: 50%;
-  right: 16px;
+  right: 15px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -434,17 +458,20 @@ img {
   color: #a37547;
 }
 
-/* RECOVERY LINK */
+/* ==========================================
+   RECOVERY LINK
+========================================== */
 
 .maison-reference-recovery {
   display: flex;
   justify-content: flex-end;
-  margin-top: -4px;
+  margin-top: -5px;
 }
 
 .maison-reference-recovery a {
   color: #88858c;
   font-size: 11px;
+  text-decoration: none;
   transition: color .2s ease;
 }
 
@@ -452,7 +479,9 @@ img {
   color: #a37547;
 }
 
-/* SUBMIT */
+/* ==========================================
+   SIGN IN BUTTON
+========================================== */
 
 .maison-reference-submit {
   display: flex;
@@ -460,8 +489,8 @@ img {
   justify-content: center;
   gap: 12px;
   width: 100%;
-  height: 61px;
-  margin-top: 13px;
+  height: 56px;
+  margin-top: 8px;
   border: 1px solid #986977;
   border-radius: 9px;
   color: #ffffff;
@@ -495,13 +524,15 @@ img {
   transform: translateX(4px);
 }
 
-/* DIVIDER */
+/* ==========================================
+   DIVIDER
+========================================== */
 
 .maison-reference-divider {
   display: flex;
   align-items: center;
   gap: 14px;
-  margin: 31px 0 24px;
+  margin: 27px 0 22px;
 }
 
 .maison-reference-divider span {
@@ -519,7 +550,42 @@ img {
   white-space: nowrap;
 }
 
-/* REGISTER */
+/* ==========================================
+   GOOGLE LOGIN
+========================================== */
+
+.maison-google-login {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 54px;
+  padding: 12px 20px;
+  border: 1px solid #e9e4dc;
+  border-radius: 9px;
+  color: #29231f;
+  background: #ffffff;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all .3s ease;
+}
+
+.maison-google-login:hover {
+  border-color: #a37547;
+  background: #faf9f7;
+}
+
+.maison-google-login:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+/* ==========================================
+   REGISTER
+========================================== */
 
 .maison-reference-register {
   display: flex;
@@ -527,6 +593,7 @@ img {
   justify-content: center;
   flex-wrap: wrap;
   gap: 6px;
+  margin-top: 27px;
 }
 
 .maison-reference-register p {
@@ -542,6 +609,7 @@ img {
   color: #986977;
   font-size: 11px;
   font-weight: 600;
+  text-decoration: none;
   transition: color .2s ease;
 }
 
@@ -549,88 +617,125 @@ img {
   color: #a37547;
 }
 
-/* SECURITY */
+/* ==========================================
+   SECURITY
+========================================== */
 
 .maison-reference-security {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
-  margin-top: 30px;
+  margin-top: 25px;
   color: #9996a0;
   font-size: 10px;
 }
 
 .maison-reference-security svg {
+  flex-shrink: 0;
   color: #a37547;
 }
 
-/* ART PANEL */
+/* ==========================================
+   RESPONSIVE — TABLET
+========================================== */
 
-.maison-reference-art-side {
-  position: relative;
-  min-width: 0;
-  min-height: 100%;
-  overflow: hidden;
-  border-radius: 27px;
-  background: #e8b4ad;
+@media (max-width: 768px) {
+  .maison-reference-login {
+    min-height: 100vh;
+    padding: 25px 18px;
+  }
+
+  .maison-reference-frame {
+    max-width: 550px;
+    padding: 35px 28px;
+  }
 }
 
-.maison-reference-art {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+/* ==========================================
+   RESPONSIVE — MOBILE
+========================================== */
+
+@media (max-width: 520px) {
+  .maison-reference-login {
+    min-height: 100vh;
+    padding: 16px 12px;
+  }
+
+  .maison-reference-frame {
+    padding: 28px 18px;
+    border-radius: 18px;
+  }
+
+  .maison-reference-form-side {
+    padding: 5px 0;
+  }
+
+  .maison-reference-logo {
+    margin-bottom: 28px;
+    font-size: 25px;
+  }
+
+  .maison-reference-heading {
+    margin-bottom: 24px;
+  }
+
+  .maison-reference-heading h1 {
+    font-size: 33px;
+  }
+
+  .maison-reference-form {
+    gap: 16px;
+  }
+
+  .maison-reference-divider {
+    margin: 23px 0 19px;
+  }
+
+  .maison-reference-register {
+    margin-top: 23px;
+  }
 }
 
-.maison-reference-art-caption {
-  position: absolute;
-  right: 8%;
-  bottom: 14%;
-  left: 8%;
-  color: #ffffff;
-  text-shadow: 0 2px 15px rgba(30,25,45,.18);
-}
+/* ==========================================
+   SHORT DESKTOP SCREENS
+========================================== */
 
-.maison-reference-art-caption > span {
-  display: inline-block;
-  margin-bottom: 15px;
-  color: #fff0d9;
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: .25em;
-}
+@media (min-width: 769px) and (max-height: 700px) {
+  .maison-reference-login {
+    min-height: 100vh;
+    padding-top: 25px;
+    padding-bottom: 25px;
+  }
 
-.maison-reference-art-caption h2 {
-  margin: 0;
-  color: #ffffff;
-  font-family: 'Playfair Display', Georgia, serif;
-  font-size: clamp(29px, 3vw, 47px);
-  font-weight: 500;
-  line-height: 1.2;
-}
+  .maison-reference-frame {
+    padding-top: 28px;
+    padding-bottom: 28px;
+  }
 
-.maison-reference-art-caption p {
-  margin-top: 12px;
-  color: rgba(255,255,255,.9);
-  font-size: 12px;
-  line-height: 1.8;
-}
+  .maison-reference-logo {
+    margin-bottom: 22px;
+  }
 
-.maison-reference-art-footer {
-  position: absolute;
-  right: 8%;
-  bottom: 30px;
-  left: 8%;
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  color: rgba(255,255,255,.8);
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: .2em;
+  .maison-reference-heading {
+    margin-bottom: 20px;
+  }
+
+  .maison-reference-form {
+    gap: 13px;
+  }
+
+  .maison-reference-divider {
+    margin: 18px 0;
+  }
+
+  .maison-reference-register {
+    margin-top: 20px;
+  }
+
+  .maison-reference-security {
+    margin-top: 18px;
+  }
 }
 
 /* ==========================================
