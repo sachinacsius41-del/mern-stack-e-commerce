@@ -53,7 +53,7 @@ export default function Customers() {
       setItems(data?.users || data?.data?.users || []);
     } catch (error) {
       toast.error(
-        error.response?.data?.message || 'Could not load customers'
+        error.response?.data?.message || 'Could not load customers',
       );
     } finally {
       setLoading(false);
@@ -68,7 +68,8 @@ export default function Customers() {
     const term = search.toLowerCase().trim();
 
     return items.filter((user) => {
-      const matchesSearch = !term ||
+      const matchesSearch =
+        !term ||
         `${user.name || ''} ${user.email || ''} ${user.phone || ''}`
           .toLowerCase()
           .includes(term);
@@ -91,24 +92,24 @@ export default function Customers() {
     try {
       const data = await adminService.updateCustomerStatus(
         user._id,
-        !user.isBlocked
+        !user.isBlocked,
       );
 
       setItems((current) =>
         current.map((item) =>
           item._id === user._id
             ? { ...item, isBlocked: !user.isBlocked }
-            : item
-        )
+            : item,
+        ),
       );
 
       toast.success(
         data.message ||
-          (user.isBlocked ? 'Customer unblocked' : 'Customer blocked')
+          (user.isBlocked ? 'Customer unblocked' : 'Customer blocked'),
       );
     } catch (error) {
       toast.error(
-        error.response?.data?.message || 'Could not update customer'
+        error.response?.data?.message || 'Could not update customer',
       );
     } finally {
       setUpdatingId(null);
@@ -124,9 +125,11 @@ export default function Customers() {
           <p className="text-[10px] font-semibold uppercase tracking-[0.25em] text-[#a37547]">
             Customer management
           </p>
+
           <h1 className="mt-2 font-serif text-3xl font-semibold text-[#29231f] sm:text-4xl">
             Customers
           </h1>
+
           <p className="mt-2 text-sm text-[#858078]">
             View and manage your registered store customers.
           </p>
@@ -148,52 +151,62 @@ export default function Customers() {
 
       {/* Statistics */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <div className="rounded-xl border border-[#eae5dc] bg-white p-5 shadow-[0_3px_15px_rgba(41,35,31,0.03)]">
+
+        <div className="rounded-xl border border-[#eae5dc] bg-white p-5 shadow-[0_3px_15px_rgba(41,35,31,0.03)] transition hover:-translate-y-0.5 hover:shadow-md">
           <div className="flex items-center justify-between">
             <p className="text-xs font-medium uppercase tracking-wider text-[#858078]">
               Total customers
             </p>
+
             <div className="rounded-lg bg-[#f5eee6] p-2.5">
               <Users className="h-5 w-5 text-[#a37547]" />
             </div>
           </div>
+
           <p className="mt-4 font-serif text-3xl font-semibold text-[#29231f]">
             {items.length}
           </p>
+
           <p className="mt-1 text-xs text-[#999188]">
             Registered customers
           </p>
         </div>
 
-        <div className="rounded-xl border border-[#eae5dc] bg-white p-5 shadow-[0_3px_15px_rgba(41,35,31,0.03)]">
+        <div className="rounded-xl border border-[#eae5dc] bg-white p-5 shadow-[0_3px_15px_rgba(41,35,31,0.03)] transition hover:-translate-y-0.5 hover:shadow-md">
           <div className="flex items-center justify-between">
             <p className="text-xs font-medium uppercase tracking-wider text-[#858078]">
               Active customers
             </p>
+
             <div className="rounded-lg bg-emerald-50 p-2.5">
               <UserCheck className="h-5 w-5 text-emerald-700" />
             </div>
           </div>
+
           <p className="mt-4 font-serif text-3xl font-semibold text-[#29231f]">
             {activeCount}
           </p>
+
           <p className="mt-1 text-xs text-[#999188]">
             Accounts in good standing
           </p>
         </div>
 
-        <div className="rounded-xl border border-[#eae5dc] bg-white p-5 shadow-[0_3px_15px_rgba(41,35,31,0.03)]">
+        <div className="rounded-xl border border-[#eae5dc] bg-white p-5 shadow-[0_3px_15px_rgba(41,35,31,0.03)] transition hover:-translate-y-0.5 hover:shadow-md">
           <div className="flex items-center justify-between">
             <p className="text-xs font-medium uppercase tracking-wider text-[#858078]">
               Blocked customers
             </p>
+
             <div className="rounded-lg bg-red-50 p-2.5">
               <UserX className="h-5 w-5 text-red-600" />
             </div>
           </div>
+
           <p className="mt-4 font-serif text-3xl font-semibold text-[#29231f]">
             {blockedCount}
           </p>
+
           <p className="mt-1 text-xs text-[#999188]">
             Restricted accounts
           </p>
@@ -203,19 +216,24 @@ export default function Customers() {
       {/* Customer table */}
       <section className="overflow-hidden rounded-xl border border-[#eae5dc] bg-white shadow-[0_3px_15px_rgba(41,35,31,0.03)]">
 
+        {/* Table header and filters */}
         <div className="flex flex-col gap-5 border-b border-[#eee9e2] p-5 sm:p-6">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#a37547]">
               Customer directory
             </p>
+
             <h2 className="mt-1 font-serif text-xl font-semibold text-[#29231f]">
               All customers
             </h2>
           </div>
 
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+
+            {/* Search */}
             <div className="relative w-full lg:max-w-md">
               <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#999188]" />
+
               <input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
@@ -224,6 +242,7 @@ export default function Customers() {
               />
             </div>
 
+            {/* Status filters */}
             <div className="flex flex-wrap gap-2">
               {[
                 { value: 'all', label: 'All customers' },
@@ -247,8 +266,10 @@ export default function Customers() {
           </div>
         </div>
 
+        {/* Table */}
         <div className="overflow-x-auto">
           <table className="w-full min-w-[850px] text-left text-sm">
+
             <thead className="bg-[#faf9f7] text-[10px] font-semibold uppercase tracking-wider text-[#999188]">
               <tr>
                 <th className="px-6 py-4">Customer</th>
@@ -260,20 +281,42 @@ export default function Customers() {
             </thead>
 
             <tbody className="divide-y divide-[#eee9e2]">
+
               {filtered.map((user) => (
                 <tr
                   key={user._id}
                   className="transition hover:bg-[#fcfbf9]"
                 >
+
+                  {/* Customer profile picture */}
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#f5eee6] font-serif text-sm font-semibold text-[#a37547]">
-                        {getInitials(user.name)}
+
+                      <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#e9e4dc] bg-[#f5eee6] font-serif text-sm font-semibold text-[#a37547] shadow-sm">
+
+                        {/* Initials fallback */}
+                        <span>
+                          {getInitials(user.name)}
+                        </span>
+
+                        {/* Profile picture */}
+                        {user.avatar && (
+                          <img
+                            src={user.avatar}
+                            alt={user.name || 'Customer profile'}
+                            className="absolute inset-0 h-full w-full rounded-full object-cover"
+                            onError={(event) => {
+                              event.currentTarget.style.display = 'none';
+                            }}
+                          />
+                        )}
                       </div>
+
                       <div>
                         <p className="font-semibold text-[#29231f]">
                           {user.name || 'Unnamed customer'}
                         </p>
+
                         <p className="mt-0.5 text-xs text-[#999188]">
                           Customer account
                         </p>
@@ -281,26 +324,39 @@ export default function Customers() {
                     </div>
                   </td>
 
+                  {/* Contact */}
                   <td className="px-6 py-4">
                     <div className="space-y-2">
                       <div className="flex items-center gap-2 text-[#514940]">
-                        <Mail size={13} className="text-[#a37547]" />
+                        <Mail
+                          size={13}
+                          className="shrink-0 text-[#a37547]"
+                        />
                         <span>{user.email || '—'}</span>
                       </div>
+
                       <div className="flex items-center gap-2 text-xs text-[#858078]">
-                        <Phone size={13} className="text-[#a37547]" />
+                        <Phone
+                          size={13}
+                          className="shrink-0 text-[#a37547]"
+                        />
                         <span>{user.phone || '—'}</span>
                       </div>
                     </div>
                   </td>
 
+                  {/* Joined date */}
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-2 text-[#514940]">
-                      <CalendarDays size={14} className="text-[#a37547]" />
+                      <CalendarDays
+                        size={14}
+                        className="shrink-0 text-[#a37547]"
+                      />
                       {formatDate(user.createdAt)}
                     </div>
                   </td>
 
+                  {/* Account status */}
                   <td className="px-6 py-4">
                     <span
                       className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold ${
@@ -311,13 +367,17 @@ export default function Customers() {
                     >
                       <span
                         className={`h-1.5 w-1.5 rounded-full ${
-                          user.isBlocked ? 'bg-red-500' : 'bg-emerald-500'
+                          user.isBlocked
+                            ? 'bg-red-500'
+                            : 'bg-emerald-500'
                         }`}
                       />
+
                       {user.isBlocked ? 'Blocked' : 'Active'}
                     </span>
                   </td>
 
+                  {/* Block / unblock */}
                   <td className="px-6 py-4 text-right">
                     <button
                       type="button"
@@ -330,7 +390,10 @@ export default function Customers() {
                       }`}
                     >
                       {updatingId === user._id ? (
-                        <RefreshCw size={14} className="animate-spin" />
+                        <RefreshCw
+                          size={14}
+                          className="animate-spin"
+                        />
                       ) : user.isBlocked ? (
                         <ShieldCheck size={14} />
                       ) : (
@@ -347,15 +410,18 @@ export default function Customers() {
                 </tr>
               ))}
 
+              {/* Empty state */}
               {!loading && filtered.length === 0 && (
                 <tr>
                   <td colSpan="5" className="px-6 py-16 text-center">
                     <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#f5eee6]">
                       <UserRound className="h-7 w-7 text-[#a37547]" />
                     </div>
+
                     <h3 className="mt-4 font-serif text-lg font-semibold text-[#29231f]">
                       No customers found
                     </h3>
+
                     <p className="mt-1 text-sm text-[#858078]">
                       Try changing your search or status filter.
                     </p>
@@ -363,6 +429,7 @@ export default function Customers() {
                 </tr>
               )}
 
+              {/* Loading state */}
               {loading && (
                 <tr>
                   <td colSpan="5" className="px-6 py-16 text-center">
@@ -377,11 +444,20 @@ export default function Customers() {
           </table>
         </div>
 
+        {/* Footer */}
         <div className="flex flex-col justify-between gap-2 border-t border-[#eee9e2] bg-[#faf9f7] px-6 py-4 sm:flex-row sm:items-center">
           <p className="text-xs text-[#858078]">
-            Showing <span className="font-semibold text-[#29231f]">{filtered.length}</span> of{' '}
-            <span className="font-semibold text-[#29231f]">{items.length}</span> customers
+            Showing{' '}
+            <span className="font-semibold text-[#29231f]">
+              {filtered.length}
+            </span>{' '}
+            of{' '}
+            <span className="font-semibold text-[#29231f]">
+              {items.length}
+            </span>{' '}
+            customers
           </p>
+
           <p className="text-xs text-[#999188]">
             MAISON · Customer management
           </p>
