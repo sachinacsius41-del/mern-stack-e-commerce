@@ -1,3 +1,4 @@
+
 import User from '../models/User.js';
 import Product from '../models/Product.js';
 import Order from '../models/Order.js';
@@ -6,9 +7,13 @@ import Review from '../models/Review.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import ApiError from '../utils/ApiError.js';
 
+// ============================================
+// ADMIN DASHBOARD STATISTICS
+// ============================================
+
 export const getDashboardStats = asyncHandler(async (req, res) => {
   const [
-    totalUsers,
+    totalCustomers,
     totalProducts,
     totalOrders,
     totalCategories,
@@ -49,26 +54,45 @@ export const getDashboardStats = asyncHandler(async (req, res) => {
       .lean(),
   ]);
 
+  // Diagnostic information for Render logs
+  console.log('ADMIN DASHBOARD CUSTOMER COUNT:', totalCustomers);
+
+  const revenue = revenueResult[0]?.revenue || 0;
+
   res.status(200).json({
     success: true,
+
     stats: {
-      totalUsers,
+      totalUsers: totalCustomers,
+      totalCustomers,
       totalProducts,
       totalOrders,
       totalCategories,
       pendingReviews,
-      revenue: revenueResult[0]?.revenue || 0,
+      revenue,
     },
+
     recentOrders,
   });
 });
 
+// ============================================
+// GET ALL CUSTOMERS
+// ============================================
+
 export const getUsers = asyncHandler(async (req, res) => {
   const page = Math.max(1, Number(req.query.page) || 1);
-  const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
+
+  const limit = Math.min(
+    100,
+    Math.max(1, Number(req.query.limit) || 20)
+  );
+
   const search = String(req.query.search || '').trim();
 
-  const filter = { role: 'customer' };
+  const filter = {
+    role: 'customer',
+  };
 
   if (search) {
     filter.$or = [
@@ -99,6 +123,10 @@ export const getUsers = asyncHandler(async (req, res) => {
   });
 });
 
+// ============================================
+// UPDATE CUSTOMER BLOCK STATUS
+// ============================================
+
 export const updateUserStatus = asyncHandler(async (req, res) => {
   const { isBlocked } = req.body;
 
@@ -107,9 +135,17 @@ export const updateUserStatus = asyncHandler(async (req, res) => {
   }
 
   const user = await User.findOneAndUpdate(
-    { _id: req.params.id, role: 'customer' },
-    { isBlocked },
-    { new: true }
+    {
+      _id: req.params.id,
+      role: 'customer',
+    },
+    {
+      isBlocked,
+    },
+    {
+      new: true,
+      runValidators: true,
+    }
   );
 
   if (!user) {
@@ -118,7 +154,9 @@ export const updateUserStatus = asyncHandler(async (req, res) => {
 
   res.status(200).json({
     success: true,
-    message: isBlocked ? 'Customer blocked.' : 'Customer unblocked.',
+    message: isBlocked
+      ? 'Customer blocked.'
+      : 'Customer unblocked.',
     user,
   });
 });
