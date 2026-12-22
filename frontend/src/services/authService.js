@@ -20,6 +20,20 @@ const authService = {
     return data;
   },
 
+  // Customer Google login
+  async googleLogin(idToken) {
+    const { data } = await api.post('/auth/google', { idToken });
+    saveToken(data);
+    return data;
+  },
+
+  // Admin Google login
+  async adminGoogleLogin(idToken) {
+    const { data } = await api.post('/auth/admin/google', { idToken });
+    saveToken(data);
+    return data;
+  },
+
   async logout() {
     try {
       const { data } = await api.post('/auth/logout');

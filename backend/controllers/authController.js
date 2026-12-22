@@ -5,6 +5,7 @@ import User from '../models/User.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import ApiError from '../utils/ApiError.js';
 import generateToken from '../utils/generateToken.js';
+import { firebaseAuth } from '../config/firebaseAdmin.js';
 
 import {
   sendWelcomeEmail,
@@ -75,7 +76,7 @@ export const register = asyncHandler(async (req, res) => {
   });
 });
 
-// Customer login
+// Customer email/password login
 export const login = asyncHandler(async (req, res) => {
   const { email, password } = getValidatedBody(req);
 
@@ -112,7 +113,7 @@ export const login = asyncHandler(async (req, res) => {
   });
 });
 
-// Admin login
+// Admin email/password login
 export const adminLogin = asyncHandler(async (req, res) => {
   const { email, password } = getValidatedBody(req);
 
@@ -129,7 +130,10 @@ export const adminLogin = asyncHandler(async (req, res) => {
   }
 
   if (user.role !== 'admin') {
-    throw new ApiError(403, 'Access denied. This account is not an administrator.');
+    throw new ApiError(
+      403,
+      'Access denied. This account is not an administrator.'
+    );
   }
 
   user.lastLogin = new Date();
@@ -144,6 +148,117 @@ export const adminLogin = asyncHandler(async (req, res) => {
     token,
     user: publicUser(user),
   });
+});
+
+// Shared Firebase Google authentication handler
+const handleGoogleLogin = async (req, res, role) => {
+  const { idToken } = getValidatedBody(req);
+
+  let decodedToken;
+
+  try {
+    decodedToken = await firebaseAuth.verifyIdToken(idToken);
+  } catch (error) {
+    console.error('Firebase token verification failed:', error.message);
+    throw new ApiError(
+      401,
+      'Google authentication failed. Please try again.'
+    );
+  }
+
+  if (decodedToken.firebase?.sign_in_provider !== 'google.com') {
+    throw new ApiError(
+      401,
+      'Please sign in using your Google account.'
+    );
+  }
+
+  if (!decodedToken.email || decodedToken.email_verified !== true) {
+    throw new ApiError(
+      401,
+      'Your Google email address must be verified.'
+    );
+  }
+
+  const email = decodedToken.email.toLowerCase().trim();
+
+  let user = await User.findOne({ email });
+
+  // Google login must never create an admin account.
+  if (role === 'admin' && (!user || user.role !== 'admin')) {
+    throw new ApiError(
+      403,
+      'This Google account is not registered as an administrator.'
+    );
+  }
+
+  // Prevent customer/admin role crossover.
+  if (user && user.role !== role) {
+    throw new ApiError(
+      403,
+      role === 'customer'
+        ? 'Administrator accounts must use the admin login page.'
+        : 'This account does not have administrator access.'
+    );
+  }
+
+  // Create a new customer only.
+  if (!user && role === 'customer') {
+    const name = decodedToken.name || email.split('@')[0];
+
+    user = await User.create({
+      name: name.trim().slice(0, 100),
+      email,
+      password: crypto.randomBytes(32).toString('hex'),
+      role: 'customer',
+      avatar: decodedToken.picture || '',
+      isEmailVerified: true,
+    });
+  }
+
+  if (!user) {
+    throw new ApiError(
+      401,
+      'Unable to authenticate this account.'
+    );
+  }
+
+  if (user.isBlocked) {
+    throw new ApiError(403, 'Your account has been blocked.');
+  }
+
+  user.isEmailVerified = true;
+
+  if (!user.avatar && decodedToken.picture) {
+    user.avatar = decodedToken.picture;
+  }
+
+  user.lastLogin = new Date();
+
+  await user.save({ validateBeforeSave: false });
+
+  const token = generateToken(user._id);
+  setTokenCookie(res, token);
+
+  res.status(200).json({
+    success: true,
+    message:
+      role === 'admin'
+        ? 'Administrator Google login successful.'
+        : 'Google login successful.',
+    token,
+    user: publicUser(user),
+  });
+};
+
+// Customer Google login
+export const googleLogin = asyncHandler(async (req, res) => {
+  await handleGoogleLogin(req, res, 'customer');
+});
+
+// Admin Google login
+export const adminGoogleLogin = asyncHandler(async (req, res) => {
+  await handleGoogleLogin(req, res, 'admin');
 });
 
 // Logout
@@ -182,7 +297,13 @@ export const updateAdminProfile = asyncHandler(async (req, res) => {
     throw new ApiError(403, 'Administrator access required.');
   }
 
-  const { name, email, phone, avatar, avatarPublicId } = getValidatedBody(req);
+  const {
+    name,
+    email,
+    phone,
+    avatar,
+    avatarPublicId,
+  } = getValidatedBody(req);
 
   if (typeof name !== 'string' || !name.trim()) {
     throw new ApiError(400, 'Name is required.');
@@ -192,7 +313,10 @@ export const updateAdminProfile = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'Name cannot exceed 100 characters.');
   }
 
-  if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+  if (
+    typeof email !== 'string' ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+  ) {
     throw new ApiError(400, 'Please enter a valid email address.');
   }
 
@@ -204,7 +328,10 @@ export const updateAdminProfile = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'Invalid profile image.');
   }
 
-  if (avatarPublicId !== undefined && typeof avatarPublicId !== 'string') {
+  if (
+    avatarPublicId !== undefined &&
+    typeof avatarPublicId !== 'string'
+  ) {
     throw new ApiError(400, 'Invalid profile image reference.');
   }
 
@@ -216,7 +343,10 @@ export const updateAdminProfile = asyncHandler(async (req, res) => {
   });
 
   if (duplicate) {
-    throw new ApiError(409, 'This email is already registered to another account.');
+    throw new ApiError(
+      409,
+      'This email is already registered to another account.'
+    );
   }
 
   const oldPublicId = req.user.avatarPublicId;
@@ -239,12 +369,14 @@ export const updateAdminProfile = asyncHandler(async (req, res) => {
 
   await req.user.save();
 
-  // Remove the previous Cloudinary image after successful database update.
   if (oldPublicId && oldPublicId !== newPublicId) {
     cloudinary.uploader.destroy(oldPublicId, {
       resource_type: 'image',
     }).catch((error) => {
-      console.error('Old admin avatar cleanup failed:', error.message);
+      console.error(
+        'Old admin avatar cleanup failed:',
+        error.message
+      );
     });
   }
 
@@ -261,22 +393,35 @@ export const changeAdminPassword = asyncHandler(async (req, res) => {
     throw new ApiError(403, 'Administrator access required.');
   }
 
-  const { currentPassword, newPassword, confirmPassword } = getValidatedBody(req);
+  const {
+    currentPassword,
+    newPassword,
+    confirmPassword,
+  } = getValidatedBody(req);
 
   if (!currentPassword || !newPassword || !confirmPassword) {
     throw new ApiError(400, 'All password fields are required.');
   }
 
   if (newPassword.length < 8) {
-    throw new ApiError(400, 'New password must contain at least 8 characters.');
+    throw new ApiError(
+      400,
+      'New password must contain at least 8 characters.'
+    );
   }
 
   if (newPassword !== confirmPassword) {
-    throw new ApiError(400, 'New password and confirmation do not match.');
+    throw new ApiError(
+      400,
+      'New password and confirmation do not match.'
+    );
   }
 
   if (currentPassword === newPassword) {
-    throw new ApiError(400, 'New password must be different from current password.');
+    throw new ApiError(
+      400,
+      'New password must be different from current password.'
+    );
   }
 
   const admin = await User.findById(req.user._id).select('+password');
@@ -288,7 +433,6 @@ export const changeAdminPassword = asyncHandler(async (req, res) => {
   admin.password = newPassword;
   await admin.save();
 
-  // Invalidate the current cookie; admin must log in again.
   clearTokenCookie(res);
 
   res.status(200).json({
@@ -325,15 +469,22 @@ const handleForgotPassword = async (req, res, role) => {
       : `/reset-password/${resetToken}`;
 
     try {
-      await sendPasswordResetEmail(user, `${baseUrl}${resetPath}`);
+      await sendPasswordResetEmail(
+        user,
+        `${baseUrl}${resetPath}`
+      );
     } catch (error) {
       console.error('PASSWORD RESET EMAIL ERROR:', error);
 
       user.passwordResetToken = undefined;
       user.passwordResetExpires = undefined;
+
       await user.save({ validateBeforeSave: false });
 
-      throw new ApiError(500, 'Unable to send password reset email.');
+      throw new ApiError(
+        500,
+        'Unable to send password reset email.'
+      );
     }
   }
 
@@ -356,7 +507,10 @@ const handleResetPassword = async (req, res, role) => {
   const { token } = req.validated?.params || req.params;
   const { password } = getValidatedBody(req);
 
-  const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+  const hashedToken = crypto
+    .createHash('sha256')
+    .update(token)
+    .digest('hex');
 
   const user = await User.findOne({
     passwordResetToken: hashedToken,

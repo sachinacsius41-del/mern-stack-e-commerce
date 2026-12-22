@@ -8,9 +8,47 @@ import {
   ArrowRight,
   ShieldCheck,
 } from 'lucide-react';
+import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import toast from 'react-hot-toast';
 
-import { loginUser } from '../../store/slices/authSlice';
+import { auth } from '../../config/firebase';
+import {
+  loginUser,
+  googleLoginUser,
+} from '../../store/slices/authSlice';
+
+function GoogleIcon() {
+  return (
+    <svg viewBox="0 0 48 48" className="h-5 w-5" aria-hidden="true">
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z" />
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.75 7.18l7.27 5.64c4.25-3.93 7.52-9.73 7.52-17.29Z" />
+      <path fill="#FBBC05" d="M10.54 28.59a14.4 14.4 0 0 1 0-9.18l-7.98-6.19a24 24 0 0 0 0 21.56l7.98-6.19Z" />
+      <path fill="#34A853" d="M24 48c6.47 0 11.9-2.13 15.86-5.79l-7.27-5.64c-2.02 1.36-4.6 2.18-8.59 2.18-6.26 0-11.57-4.22-13.46-9.94l-7.98 6.19C6.51 43.62 14.62 48 24 48Z" />
+    </svg>
+  );
+}
+
+function getGoogleError(error) {
+  const code = error?.code;
+
+  if (code === 'auth/popup-closed-by-user') {
+    return 'Google sign-in was cancelled.';
+  }
+
+  if (code === 'auth/popup-blocked') {
+    return 'Your browser blocked the Google sign-in popup. Please allow popups.';
+  }
+
+  if (code === 'auth/unauthorized-domain') {
+    return 'This domain is not authorized for Google sign-in.';
+  }
+
+  if (code === 'auth/network-request-failed') {
+    return 'Network error. Please check your internet connection.';
+  }
+
+  return error?.message || 'Google sign-in failed. Please try again.';
+}
 
 function Login() {
   const dispatch = useDispatch();
@@ -21,9 +59,26 @@ function Login() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+
+  const busy = loading || googleLoading;
+
+  const redirectUser = (user) => {
+    const intendedPath = location.state?.from?.pathname;
+
+    if (intendedPath) {
+      navigate(intendedPath, { replace: true });
+    } else if (user?.role === 'admin') {
+      navigate('/admin/dashboard', { replace: true });
+    } else {
+      navigate('/', { replace: true });
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    if (busy) return;
 
     if (!email.trim() || !password.trim()) {
       toast.error('Please enter your email and password.');
@@ -43,16 +98,7 @@ function Login() {
       const user = result?.user || result?.data?.user || result;
 
       toast.success('Welcome back to MAISON!');
-
-      const intendedPath = location.state?.from?.pathname;
-
-      if (intendedPath) {
-        navigate(intendedPath, { replace: true });
-      } else if (user?.role === 'admin') {
-        navigate('/admin/dashboard', { replace: true });
-      } else {
-        navigate('/', { replace: true });
-      }
+      redirectUser(user);
     } catch (error) {
       toast.error(
         typeof error === 'string'
@@ -61,6 +107,47 @@ function Login() {
       );
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleGoogleLogin = async () => {
+    if (busy) return;
+
+    try {
+      setGoogleLoading(true);
+
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({
+        prompt: 'select_account',
+      });
+
+      const credential = await signInWithPopup(auth, provider);
+      const idToken = await credential.user.getIdToken();
+
+      const result = await dispatch(
+        googleLoginUser(idToken)
+      ).unwrap();
+
+      const user = result?.user || result?.data?.user || result;
+
+      if (user?.role !== 'customer') {
+        throw new Error(
+          'Please use the administrator login page for admin accounts.'
+        );
+      }
+
+      toast.success('Welcome to MAISON!');
+      redirectUser(user);
+    } catch (error) {
+      toast.error(
+        error?.code?.startsWith('auth/')
+          ? getGoogleError(error)
+          : typeof error === 'string'
+            ? error
+            : error?.message || 'Google sign-in failed.'
+      );
+    } finally {
+      setGoogleLoading(false);
     }
   };
 
@@ -138,18 +225,35 @@ function Login() {
               <button
                 type="submit"
                 className="maison-reference-submit"
-                disabled={loading}
+                disabled={busy}
               >
                 {loading ? 'Signing In...' : 'Sign In'}
                 {!loading && <ArrowRight size={17} />}
               </button>
             </form>
 
+            {/* DIVIDER */}
             <div className="maison-reference-divider">
               <span />
-              <p>WELCOME TO MAISON</p>
+              <p>OR CONTINUE WITH</p>
               <span />
             </div>
+
+            {/* GOOGLE LOGIN */}
+            <button
+              type="button"
+              onClick={handleGoogleLogin}
+              disabled={busy}
+              className="flex w-full items-center justify-center gap-3 rounded-xl border border-[#e9e4dc] bg-white px-5 py-3.5 text-sm font-semibold text-[#29231f] transition duration-300 hover:border-[#a37547] hover:bg-[#faf9f7] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {googleLoading ? (
+                <span className="h-5 w-5 animate-spin rounded-full border-2 border-[#a37547]/30 border-t-[#a37547]" />
+              ) : (
+                <GoogleIcon />
+              )}
+
+              {googleLoading ? 'Connecting to Google...' : 'Continue with Google'}
+            </button>
 
             <div className="maison-reference-register">
               <p>Don't have an account?</p>
@@ -203,14 +307,11 @@ function Login() {
               </linearGradient>
             </defs>
 
-            {/* SKY */}
             <rect width="800" height="1000" fill="url(#maisonSky)" />
 
-            {/* SUN */}
             <circle cx="120" cy="310" r="95" fill="#fff4cf" opacity=".9" />
             <circle cx="120" cy="310" r="125" fill="#fff0c4" opacity=".12" />
 
-            {/* DISTANT MOUNTAINS */}
             <path
               d="M0 590 L120 550 L220 575 L350 500 L465 545 L590 470 L800 540 L800 700 L0 700Z"
               fill="#41435f"
@@ -219,14 +320,11 @@ function Login() {
               d="M0 620 L160 570 L290 610 L440 550 L560 600 L710 535 L800 575 L800 720 L0 720Z"
               fill="#6c628b"
             />
-
-            {/* DISTANT HILLS */}
             <path
               d="M0 650 Q120 610 240 650 T470 625 T800 630 L800 790 L0 790Z"
               fill="#e4b9bc"
             />
 
-            {/* WATER */}
             <path
               d="M0 670 Q170 640 310 680 T800 660 L800 1000 L0 1000Z"
               fill="url(#maisonWater)"
@@ -248,7 +346,6 @@ function Login() {
               opacity=".5"
             />
 
-            {/* FAR TREES */}
             {[
               [285, 730, 0.7],
               [365, 760, 0.9],
@@ -267,57 +364,32 @@ function Login() {
               </g>
             ))}
 
-            {/* WHALE BODY */}
             <path
-              d="M210 555
-                 C280 505 430 485 565 490
-                 C660 495 735 475 800 455
-                 L800 840
-                 C745 810 690 775 640 740
-                 C590 705 550 675 490 665
-                 C420 650 355 680 300 655
-                 C250 635 205 600 210 555Z"
+              d="M210 555 C280 505 430 485 565 490 C660 495 735 475 800 455 L800 840 C745 810 690 775 640 740 C590 705 550 675 490 665 C420 650 355 680 300 655 C250 635 205 600 210 555Z"
               fill="url(#maisonWhale)"
             />
 
-            {/* WHALE TOP HIGHLIGHT */}
             <path
-              d="M210 555
-                 C310 510 450 500 580 505
-                 C675 505 745 485 800 465
-                 L800 555
-                 C690 580 580 570 475 580
-                 C365 590 280 600 210 555Z"
+              d="M210 555 C310 510 450 500 580 505 C675 505 745 485 800 465 L800 555 C690 580 580 570 475 580 C365 590 280 600 210 555Z"
               fill="url(#maisonWhaleLight)"
             />
 
-            {/* WHALE FIN */}
             <path
-              d="M450 650
-                 C495 655 555 700 600 755
-                 C630 795 665 850 720 900
-                 C650 880 585 840 535 795
-                 C495 760 455 715 450 650Z"
+              d="M450 650 C495 655 555 700 600 755 C630 795 665 850 720 900 C650 880 585 840 535 795 C495 760 455 715 450 650Z"
               fill="#292d49"
             />
 
-            {/* WHALE TAIL */}
             <path
-              d="M785 470
-                 C755 420 735 395 700 375
-                 C745 385 775 405 800 425
-                 L800 475Z"
+              d="M785 470 C755 420 735 395 700 375 C745 385 775 405 800 425 L800 475Z"
               fill="#292d49"
             />
 
-            {/* FOREGROUND LAND */}
             <path
               d="M0 890 Q170 825 310 875 T580 870 L800 820 L800 1000 L0 1000Z"
               fill="#34334f"
               opacity=".8"
             />
 
-            {/* FOREGROUND TREES */}
             {[
               [170, 900, 1.1],
               [285, 965, 1.35],
