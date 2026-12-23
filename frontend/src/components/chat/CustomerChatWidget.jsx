@@ -1,5 +1,5 @@
-
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useSelector } from 'react-redux';
 import {
   Headphones,
@@ -8,364 +8,919 @@ import {
   X,
   LoaderCircle,
 } from 'lucide-react';
+
 import chatService from '../../services/chatService';
-import createChatSocket from '../../services/chatSocketService';
+import { createChatSocket } from '../../services/chatSocketService';
+
+const isValidObjectId = (value) =>
+  typeof value === 'string' &&
+  /^[a-f\d]{24}$/i.test(value);
+
+const getConversationId = (conversation) =>
+  conversation?._id || conversation?.id || null;
+
+const mergeMessages = (previous, incoming) => {
+  const result = [...previous];
+
+  const existingIds = new Set(
+    previous.map((item) => String(item._id))
+  );
+
+  for (const item of incoming) {
+    if (!item?._id) continue;
+
+    const id = String(item._id);
+
+    if (!existingIds.has(id)) {
+      result.push(item);
+      existingIds.add(id);
+    }
+  }
+
+  return result.sort(
+    (a, b) =>
+      new Date(a.createdAt || 0).getTime() -
+      new Date(b.createdAt || 0).getTime()
+  );
+};
+
+const formatTime = (date) => {
+  if (!date) return '';
+
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) return '';
+
+  return parsedDate.toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+};
 
 function CustomerChatWidget() {
-  const { user, isAuthenticated, initialized } = useSelector(
-    (state) => state.auth,
+  const { initialized, isAuthenticated, user } = useSelector(
+    (state) => state.auth
   );
 
   const [isOpen, setIsOpen] = useState(false);
   const [conversation, setConversation] = useState(null);
   const [messages, setMessages] = useState([]);
-  const [messageText, setMessageText] = useState('');
+  const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
   const [connected, setConnected] = useState(false);
-  const [typing, setTyping] = useState(false);
+  const [adminTyping, setAdminTyping] = useState(false);
   const [error, setError] = useState('');
 
   const socketRef = useRef(null);
-  const messagesEndRef = useRef(null);
-  const typingTimerRef = useRef(null);
+  const chatPanelRef = useRef(null);
+  const messagesContainerRef = useRef(null);
+  const conversationRef = useRef(null);
+  const joinedConversationRef = useRef(null);
+  const typingTimeoutRef = useRef(null);
+  const adminTypingTimeoutRef = useRef(null);
 
   const isCustomer =
-    initialized && isAuthenticated && user?.role === 'customer';
+    initialized &&
+    isAuthenticated &&
+    user?.role === 'customer';
 
-  const scrollToBottom = useCallback(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, []);
+  const conversationId = getConversationId(conversation);
 
+  // Keep the latest conversation ID available to socket listeners.
   useEffect(() => {
-    if (!isCustomer) return undefined;
+    conversationRef.current = conversationId;
+  }, [conversationId]);
 
-    let active = true;
-    let socket;
+  // Reset chat when the customer session changes.
+  useEffect(() => {
+    setIsOpen(false);
+    setConversation(null);
+    setMessages([]);
+    setMessage('');
+    setError('');
+    setAdminTyping(false);
+    setConnected(false);
+    setLoading(false);
+    setSending(false);
 
-    const initializeChat = async () => {
+    conversationRef.current = null;
+    joinedConversationRef.current = null;
+  }, [isCustomer, user?._id]);
+
+  // LOCAL SCROLL CONTAINMENT
+  // Never lock body or html while the chat is open.
+  useEffect(() => {
+    if (!isOpen || !isCustomer) return;
+
+    const panel = chatPanelRef.current;
+
+    if (!panel) return;
+
+    const handleWheel = (event) => {
+      const container = messagesContainerRef.current;
+
+      const insideMessages =
+        container &&
+        event.target instanceof Node &&
+        container.contains(event.target);
+
+      // Header and input area must not scroll the website.
+      if (!insideMessages) {
+        if (event.cancelable) {
+          event.preventDefault();
+        }
+
+        event.stopPropagation();
+        return;
+      }
+
+      const canScroll =
+        container.scrollHeight > container.clientHeight;
+
+      const atTop = container.scrollTop <= 0;
+
+      const atBottom =
+        container.scrollTop + container.clientHeight >=
+        container.scrollHeight - 1;
+
+      const scrollingUp = event.deltaY < 0;
+      const scrollingDown = event.deltaY > 0;
+
+      // Prevent scroll chaining at the chat boundaries.
+      if (
+        !canScroll ||
+        (scrollingUp && atTop) ||
+        (scrollingDown && atBottom)
+      ) {
+        if (event.cancelable) {
+          event.preventDefault();
+        }
+      }
+
+      // Stop parent wheel handlers only inside the chat.
+      event.stopPropagation();
+    };
+
+    panel.addEventListener('wheel', handleWheel, {
+      passive: false,
+    });
+
+    return () => {
+      panel.removeEventListener('wheel', handleWheel);
+    };
+  }, [isOpen, isCustomer]);
+
+  // Maintain one socket connection per customer session.
+  useEffect(() => {
+    if (!isCustomer) return;
+
+    const socket = createChatSocket();
+
+    socketRef.current = socket;
+
+    const handleConnect = () => {
+      joinedConversationRef.current = null;
+      setConnected(true);
+    };
+
+    const handleDisconnect = () => {
+      setConnected(false);
+      setAdminTyping(false);
+      joinedConversationRef.current = null;
+    };
+
+    const handleNewMessage = (payload) => {
+      const incomingMessage = payload?.message || payload;
+
+      if (!incomingMessage?._id) return;
+
+      const incomingConversationId =
+        incomingMessage.conversationId?._id ||
+        incomingMessage.conversationId;
+
+      if (
+        incomingConversationId &&
+        String(incomingConversationId) !==
+          String(conversationRef.current)
+      ) {
+        return;
+      }
+
+      setMessages((previous) =>
+        mergeMessages(previous, [incomingMessage])
+      );
+
+      setAdminTyping(false);
+    };
+
+    const handleTyping = (data) => {
+      if (!data) return;
+
+      const typingConversationId =
+        data.conversationId?._id || data.conversationId;
+
+      if (
+        typingConversationId &&
+        String(typingConversationId) !==
+          String(conversationRef.current)
+      ) {
+        return;
+      }
+
+      if (data.senderRole === 'customer') return;
+
+      setAdminTyping(Boolean(data.isTyping));
+
+      clearTimeout(adminTypingTimeoutRef.current);
+
+      if (data.isTyping) {
+        adminTypingTimeoutRef.current = setTimeout(() => {
+          setAdminTyping(false);
+        }, 2500);
+      }
+    };
+
+    socket.on('connect', handleConnect);
+    socket.on('disconnect', handleDisconnect);
+    socket.on('connect_error', handleDisconnect);
+    socket.on('chat:new-message', handleNewMessage);
+    socket.on('chat:typing', handleTyping);
+
+    if (socket.connected) {
+      handleConnect();
+    }
+
+    return () => {
+      clearTimeout(typingTimeoutRef.current);
+      clearTimeout(adminTypingTimeoutRef.current);
+
+      socket.off('connect', handleConnect);
+      socket.off('disconnect', handleDisconnect);
+      socket.off('connect_error', handleDisconnect);
+      socket.off('chat:new-message', handleNewMessage);
+      socket.off('chat:typing', handleTyping);
+
+      socket.disconnect();
+
+      socketRef.current = null;
+      joinedConversationRef.current = null;
+    };
+  }, [isCustomer, user?._id]);
+
+  // Load conversation and its messages.
+  useEffect(() => {
+    if (!isOpen || !isCustomer) return;
+
+    let cancelled = false;
+
+    const loadChat = async () => {
       try {
         setLoading(true);
         setError('');
 
-        socket = createChatSocket();
+        const conversationResponse =
+          await chatService.getMyConversation();
 
-        if (!socket) {
-          throw new Error('Please log in again to use live chat.');
+        const conversationData =
+          conversationResponse?.data?.data?.conversation ||
+          conversationResponse?.data?.conversation ||
+          conversationResponse?.conversation ||
+          conversationResponse?.data?.data ||
+          conversationResponse?.data ||
+          conversationResponse;
+
+        if (cancelled) return;
+
+        const currentConversationId =
+          getConversationId(conversationData);
+
+        if (!isValidObjectId(currentConversationId)) {
+          throw new Error(
+            'Conversation ID not found or invalid.'
+          );
         }
 
-        socketRef.current = socket;
+        conversationRef.current = currentConversationId;
+        setConversation(conversationData);
 
-        socket.on('connect', () => {
-          if (active) setConnected(true);
-        });
-
-        socket.on('disconnect', () => {
-          if (active) setConnected(false);
-        });
-
-        socket.on('connect_error', () => {
-          if (active) setConnected(false);
-        });
-
-        const response = await chatService.getMyConversation();
-        const currentConversation = response.conversation;
-
-        if (!active) return;
-
-        setConversation(currentConversation);
-
-        socket.on('chat:new-message', (message) => {
-          if (
-            !active ||
-            String(message.conversation) !==
-              String(currentConversation._id)
-          ) {
-            return;
-          }
-
-          setMessages((previous) => {
-            if (previous.some((item) => item._id === message._id)) {
-              return previous;
-            }
-
-            return [...previous, message];
-          });
-
-          if (message.senderRole === 'admin' && isOpen) {
-            socket.emit('chat:read', currentConversation._id);
-          }
-        });
-
-        socket.on('chat:typing', (payload) => {
-          if (payload.role === 'admin' && active) {
-            setTyping(Boolean(payload.isTyping));
-          }
-        });
-
-        socket.emit(
-          'chat:join',
-          currentConversation._id,
-          async (joinResponse) => {
-            if (!active) return;
-
-            if (!joinResponse?.success) {
-              setError(joinResponse?.message || 'Unable to join chat.');
-              return;
-            }
-
-            try {
-              const messagesResponse =
-                await chatService.getMyMessages(currentConversation._id);
-
-              if (!active) return;
-
-              setMessages(messagesResponse.messages || []);
-              socket.emit('chat:read', currentConversation._id);
-            } catch (requestError) {
-              if (active) {
-                setError(
-                  requestError.response?.data?.message ||
-                    'Unable to load messages.',
-                );
-              }
-            } finally {
-              if (active) setLoading(false);
-            }
-          },
-        );
-      } catch (requestError) {
-        if (active) {
-          setError(
-            requestError.response?.data?.message ||
-              requestError.message ||
-              'Unable to start chat.',
+        const messagesResponse =
+          await chatService.getMyMessages(
+            currentConversationId
           );
+
+        if (cancelled) return;
+
+        const messageData =
+          messagesResponse?.data?.data?.messages ||
+          messagesResponse?.data?.messages ||
+          messagesResponse?.messages ||
+          messagesResponse?.data?.data ||
+          messagesResponse?.data ||
+          messagesResponse;
+
+        const loadedMessages = Array.isArray(messageData)
+          ? messageData
+          : [];
+
+        setMessages((previous) =>
+          mergeMessages(loadedMessages, previous)
+        );
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err?.response?.data?.message ||
+              err?.message ||
+              'Unable to load chat. Please try again.'
+          );
+        }
+      } finally {
+        if (!cancelled) {
           setLoading(false);
         }
       }
     };
 
-    initializeChat();
+    loadChat();
 
     return () => {
-      active = false;
-      clearTimeout(typingTimerRef.current);
-
-      if (socket) {
-        socket.removeAllListeners();
-        socket.disconnect();
-      }
-
-      socketRef.current = null;
+      cancelled = true;
     };
-  }, [isCustomer, user?._id, user?.id, isOpen]);
+  }, [isOpen, isCustomer, user?._id]);
 
+  // Join the conversation after the ID and socket are ready.
   useEffect(() => {
-    scrollToBottom();
-  }, [messages, typing, isOpen, scrollToBottom]);
+    const socket = socketRef.current;
 
-  const handleTyping = (value) => {
-    setMessageText(value);
+    if (
+      !isOpen ||
+      !connected ||
+      !socket?.connected ||
+      !isValidObjectId(conversationId)
+    ) {
+      return;
+    }
+
+    if (joinedConversationRef.current !== conversationId) {
+      socket.emit('chat:join', conversationId);
+      joinedConversationRef.current = conversationId;
+    }
+
+    socket.emit('chat:read', conversationId);
+  }, [isOpen, connected, conversationId, messages.length]);
+
+  // Scroll only the messages container, never the page.
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const container = messagesContainerRef.current;
+
+    if (container) {
+      container.scrollTop = container.scrollHeight;
+    }
+  }, [messages, adminTyping, isOpen, loading]);
+
+  const stopTyping = () => {
+    clearTimeout(typingTimeoutRef.current);
 
     const socket = socketRef.current;
-    if (!socket || !conversation) return;
 
-    socket.emit('chat:typing', {
-      conversationId: conversation._id,
-      isTyping: Boolean(value.trim()),
-    });
-
-    clearTimeout(typingTimerRef.current);
-
-    if (value.trim()) {
-      typingTimerRef.current = setTimeout(() => {
-        socket.emit('chat:typing', {
-          conversationId: conversation._id,
-          isTyping: false,
-        });
-      }, 1500);
+    if (
+      socket?.connected &&
+      isValidObjectId(conversationRef.current)
+    ) {
+      socket.emit('chat:typing', {
+        conversationId: conversationRef.current,
+        isTyping: false,
+      });
     }
   };
 
-  const handleSend = (event) => {
-    event.preventDefault();
+  const closeChat = () => {
+    stopTyping();
 
-    const text = messageText.trim();
+    setIsOpen(false);
+    setAdminTyping(false);
+  };
+
+  // Close chat with Escape.
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleEscape = (event) => {
+      if (event.key !== 'Escape') return;
+
+      clearTimeout(typingTimeoutRef.current);
+
+      const socket = socketRef.current;
+
+      if (
+        socket?.connected &&
+        isValidObjectId(conversationRef.current)
+      ) {
+        socket.emit('chat:typing', {
+          conversationId: conversationRef.current,
+          isTyping: false,
+        });
+      }
+
+      setIsOpen(false);
+      setAdminTyping(false);
+    };
+
+    window.addEventListener('keydown', handleEscape);
+
+    return () => {
+      window.removeEventListener('keydown', handleEscape);
+    };
+  }, [isOpen]);
+
+  const handleMessageChange = (event) => {
+    const value = event.target.value;
+
+    setMessage(value);
+
     const socket = socketRef.current;
 
-    if (!text || !socket || !conversation || sending) return;
+    if (
+      !socket?.connected ||
+      !isValidObjectId(conversationId)
+    ) {
+      return;
+    }
+
+    clearTimeout(typingTimeoutRef.current);
+
+    socket.emit('chat:typing', {
+      conversationId,
+      isTyping: Boolean(value.trim()),
+    });
+
+    typingTimeoutRef.current = setTimeout(() => {
+      if (!socket.connected) return;
+
+      socket.emit('chat:typing', {
+        conversationId,
+        isTyping: false,
+      });
+    }, 1000);
+  };
+
+  const handleSendMessage = (event) => {
+    event.preventDefault();
+
+    const text = message.trim();
+    const socket = socketRef.current;
+
+    if (
+      !text ||
+      sending ||
+      loading ||
+      !isValidObjectId(conversationId)
+    ) {
+      return;
+    }
+
+    if (!socket?.connected) {
+      setError('Connection lost. Please try again.');
+      return;
+    }
 
     setSending(true);
     setError('');
 
-    socket.emit(
+    stopTyping();
+
+    socket.timeout(10000).emit(
       'chat:send',
       {
-        conversationId: conversation._id,
+        conversationId,
         text,
       },
-      (response) => {
+      (timeoutError, response) => {
         setSending(false);
 
-        if (!response?.success) {
-          setError(response?.message || 'Message could not be sent.');
+        if (
+          timeoutError ||
+          response?.success === false ||
+          response?.error
+        ) {
+          setError(
+            response?.message ||
+              'Message could not be sent. Please try again.'
+          );
+
           return;
         }
 
-        setMessageText('');
-        socket.emit('chat:typing', {
-          conversationId: conversation._id,
-          isTyping: false,
-        });
-      },
+        const sentMessage =
+          response?.data?.message ||
+          (response?.message?._id
+            ? response.message
+            : null) ||
+          response?.data;
+
+        if (sentMessage?._id) {
+          setMessages((previous) =>
+            mergeMessages(previous, [sentMessage])
+          );
+        }
+
+        setMessage('');
+      }
     );
   };
 
-  if (!isCustomer) return null;
+  if (!isCustomer || typeof document === 'undefined') {
+    return null;
+  }
 
-  return (
-    <div className="fixed bottom-5 right-5 z-[100] flex flex-col items-end">
+  return createPortal(
+    <div className="fixed bottom-4 right-4 z-[1000] sm:bottom-6 sm:right-6">
       {isOpen && (
-        <div className="mb-4 flex h-[min(570px,75vh)] w-[min(370px,calc(100vw-32px))] flex-col overflow-hidden rounded-2xl border border-[#e9e4dc] bg-white shadow-2xl">
-          <div className="flex items-center justify-between bg-[#191816] px-5 py-4 text-white">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#a37547]">
-                <Headphones size={20} />
+        <section
+          ref={chatPanelRef}
+          aria-label="Maison customer support"
+          className="
+            fixed bottom-20 right-3
+            flex h-[min(560px,calc(100dvh-110px))]
+            w-[calc(100vw-24px)]
+            flex-col overflow-hidden
+            rounded-[24px] border border-[#e9e4dc]
+            bg-[#f7f5f1]
+            shadow-[0_20px_70px_rgba(25,24,22,0.22)]
+            sm:bottom-24 sm:right-6 sm:w-[380px]
+          "
+          style={{
+            overscrollBehavior: 'contain',
+          }}
+        >
+          {/* CHAT HEADER */}
+          <div
+            className="
+              relative shrink-0 overflow-hidden
+              bg-gradient-to-br
+              from-[#191816] via-[#28231e] to-[#40342a]
+              px-5 py-5 text-white
+            "
+          >
+            <div
+              className="
+                pointer-events-none absolute -right-10 -top-12
+                h-32 w-32 rounded-full
+                bg-[#a37547]/20 blur-3xl
+              "
+            />
+
+            <div className="relative flex items-center gap-3">
+              <div
+                className="
+                  flex h-12 w-12 shrink-0
+                  items-center justify-center
+                  rounded-2xl border border-[#c49a6c]/35
+                  bg-[#a37547]/20 text-[#e5c39b]
+                "
+              >
+                <Headphones size={23} strokeWidth={1.7} />
               </div>
 
-              <div>
-                <h3 className="font-serif text-lg">MAISON Support</h3>
-                <p className="text-xs text-white/65">
-                  {connected ? 'Online support' : 'Connecting...'}
+              <div className="min-w-0 flex-1">
+                <p
+                  className="
+                    text-[10px] font-semibold uppercase
+                    tracking-[0.22em] text-[#d1ad83]
+                  "
+                >
+                  Maison Support
                 </p>
-              </div>
-            </div>
 
-            <button
-              type="button"
-              onClick={() => setIsOpen(false)}
-              className="rounded-full p-2 text-white/80 transition hover:bg-white/10 hover:text-white"
-              aria-label="Close chat"
-            >
-              <X size={20} />
-            </button>
+                <h3
+                  className="
+                    mt-1 text-lg font-semibold
+                    leading-tight text-white
+                  "
+                >
+                  Personal Assistance
+                </h3>
+
+                <div className="mt-1.5 flex items-center gap-2">
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      connected
+                        ? 'bg-emerald-400'
+                        : 'bg-[#b5a596]'
+                    }`}
+                  />
+
+                  <span className="text-xs text-white/75">
+                    {connected ? 'Connected' : 'Connecting...'}
+                  </span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={closeChat}
+                aria-label="Close chat"
+                className="
+                  flex h-9 w-9 shrink-0 items-center
+                  justify-center rounded-full
+                  border border-white/15 bg-white/10
+                  text-white transition
+                  hover:bg-white/20
+                "
+              >
+                <X size={18} />
+              </button>
+            </div>
           </div>
 
-          <div className="flex-1 space-y-4 overflow-y-auto bg-[#f8f6f2] p-4">
-            <div className="rounded-xl border border-[#e9e4dc] bg-white p-3 text-center">
-              <p className="text-sm font-medium text-[#29231f]">
-                Welcome to MAISON Support
-              </p>
-              <p className="mt-1 text-xs text-[#817970]">
-                Send us a message. Our team will assist you.
+          {/* INDEPENDENTLY SCROLLABLE MESSAGES */}
+          <div
+            ref={messagesContainerRef}
+            className="
+              min-h-0 flex-1 overflow-y-auto
+              bg-[#f7f5f1] px-4 py-5
+            "
+            style={{
+              overflowY: 'auto',
+              overscrollBehaviorY: 'contain',
+              WebkitOverflowScrolling: 'touch',
+              scrollbarWidth: 'thin',
+              scrollbarColor: '#cbbba9 transparent',
+            }}
+          >
+            {/* WELCOME CARD */}
+            <div
+              className="
+                mb-5 rounded-2xl border border-[#e9e4dc]
+                bg-white px-4 py-4
+                shadow-[0_3px_12px_rgba(25,24,22,0.04)]
+              "
+            >
+              <div className="mb-2 flex items-center gap-2 text-[#a37547]">
+                <MessageSquare size={16} />
+
+                <span
+                  className="
+                    text-[10px] font-semibold uppercase
+                    tracking-[0.18em]
+                  "
+                >
+                  Welcome to Maison
+                </span>
+              </div>
+
+              <p className="text-sm leading-relaxed text-[#51483f]">
+                Hello! How can we help you today? Our team is
+                here to assist you with products, orders and
+                general enquiries.
               </p>
             </div>
 
             {loading && (
-              <div className="flex justify-center py-6">
-                <LoaderCircle className="animate-spin text-[#a37547]" />
+              <div
+                className="
+                  flex items-center justify-center gap-2
+                  py-5 text-sm text-[#807568]
+                "
+              >
+                <LoaderCircle
+                  size={17}
+                  className="animate-spin"
+                />
+
+                Loading conversation...
               </div>
             )}
 
             {!loading &&
-              messages.map((message) => {
-                const isMine =
-                  String(message.sender?._id || message.sender) ===
-                  String(user?._id || user?.id);
+              messages.map((item, index) => {
+                const senderId =
+                  item.sender?._id ||
+                  item.senderId?._id ||
+                  item.senderId ||
+                  item.sender;
+
+                const isOwnMessage =
+                  item.senderRole === 'customer' ||
+                  item.senderType === 'customer' ||
+                  item.sender?.role === 'customer' ||
+                  (senderId &&
+                    String(senderId) === String(user?._id));
 
                 return (
                   <div
-                    key={message._id}
-                    className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}
+                    key={item._id || index}
+                    className={`mb-3 flex ${
+                      isOwnMessage
+                        ? 'justify-end'
+                        : 'justify-start'
+                    }`}
                   >
                     <div
-                      className={`max-w-[85%] rounded-2xl px-4 py-3 ${
-                        isMine
-                          ? 'rounded-br-sm bg-[#a37547] text-white'
-                          : 'rounded-bl-sm border border-[#e9e4dc] bg-white text-[#29231f]'
+                      className={`max-w-[85%] px-4 py-3 ${
+                        isOwnMessage
+                          ? `
+                            rounded-[18px] rounded-br-[5px]
+                            bg-gradient-to-br
+                            from-[#a37547] to-[#805932]
+                            text-white
+                            shadow-[0_3px_10px_rgba(163,117,71,0.18)]
+                          `
+                          : `
+                            rounded-[18px] rounded-bl-[5px]
+                            border border-[#e9e4dc]
+                            bg-white text-[#29231f]
+                          `
                       }`}
                     >
-                      <p className="whitespace-pre-wrap break-words text-sm">
-                        {message.text}
+                      <p
+                        className="
+                          whitespace-pre-wrap break-words
+                          text-sm leading-relaxed
+                        "
+                      >
+                        {item.text || item.message}
                       </p>
 
-                      <p
-                        className={`mt-1 text-right text-[10px] ${
-                          isMine ? 'text-white/70' : 'text-[#928a80]'
-                        }`}
-                      >
-                        {new Date(message.createdAt).toLocaleTimeString([], {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </p>
+                      {item.createdAt && (
+                        <p
+                          className={`mt-1.5 text-right text-[10px] ${
+                            isOwnMessage
+                              ? 'text-white/75'
+                              : 'text-[#918477]'
+                          }`}
+                        >
+                          {formatTime(item.createdAt)}
+                        </p>
+                      )}
                     </div>
                   </div>
                 );
               })}
 
-            {typing && (
-              <p className="text-xs text-[#817970]">
+            {adminTyping && (
+              <div
+                className="
+                  mb-3 flex items-center gap-2
+                  text-xs text-[#807568]
+                "
+              >
+                <span className="flex gap-1">
+                  {[0, 1, 2].map((dot) => (
+                    <span
+                      key={dot}
+                      className="
+                        h-1.5 w-1.5 animate-bounce
+                        rounded-full bg-[#a37547]
+                      "
+                      style={{
+                        animationDelay: `${dot * 150}ms`,
+                      }}
+                    />
+                  ))}
+                </span>
+
                 Support is typing...
+              </div>
+            )}
+          </div>
+
+          {/* MESSAGE INPUT */}
+          <div
+            className="
+              shrink-0 border-t border-[#e9e4dc]
+              bg-white px-4 py-4
+            "
+          >
+            {error && (
+              <p
+                role="alert"
+                className="mb-2 text-xs text-red-600"
+              >
+                {error}
               </p>
             )}
 
-            <div ref={messagesEndRef} />
-          </div>
-
-          {error && (
-            <p className="border-t border-red-100 bg-red-50 px-4 py-2 text-xs text-red-600">
-              {error}
-            </p>
-          )}
-
-          <form
-            onSubmit={handleSend}
-            className="flex items-center gap-2 border-t border-[#e9e4dc] bg-white p-3"
-          >
-            <input
-              type="text"
-              value={messageText}
-              onChange={(event) => handleTyping(event.target.value)}
-              placeholder="Type your message..."
-              maxLength={5000}
-              disabled={loading || !conversation || !connected}
-              className="min-w-0 flex-1 rounded-full border border-[#e9e4dc] bg-[#f8f6f2] px-4 py-3 text-sm outline-none transition focus:border-[#a37547] disabled:opacity-60"
-            />
-
-            <button
-              type="submit"
-              disabled={
-                !messageText.trim() ||
-                sending ||
-                loading ||
-                !connected
-              }
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#a37547] text-white transition hover:bg-[#8d623b] disabled:cursor-not-allowed disabled:opacity-50"
-              aria-label="Send message"
+            <form
+              onSubmit={handleSendMessage}
+              className="
+                maison-chat-form
+                flex items-center gap-2
+                rounded-full border border-[#e9e4dc]
+                bg-[#f7f5f1] py-1.5 pl-4 pr-1.5
+              "
             >
-              {sending ? (
-                <LoaderCircle size={18} className="animate-spin" />
-              ) : (
-                <Send size={18} />
-              )}
-            </button>
-          </form>
-        </div>
+              <input
+                type="text"
+                value={message}
+                onChange={handleMessageChange}
+                placeholder="Write your message..."
+                aria-label="Write your message"
+                autoComplete="off"
+                maxLength={2000}
+                className="
+                  maison-chat-input
+                  min-w-0 flex-1 bg-transparent
+                  text-sm text-[#29231f]
+                  placeholder:text-[#968a7e]
+                "
+              />
+
+              <button
+                type="submit"
+                disabled={
+                  !message.trim() ||
+                  sending ||
+                  loading ||
+                  !connected ||
+                  !isValidObjectId(conversationId)
+                }
+                aria-label="Send message"
+                className="
+                  flex h-10 w-10 shrink-0
+                  items-center justify-center
+                  rounded-full bg-[#a37547]
+                  text-white transition
+                  hover:bg-[#895e36]
+                  disabled:cursor-not-allowed
+                  disabled:opacity-60
+                "
+              >
+                {sending ? (
+                  <LoaderCircle
+                    size={17}
+                    className="animate-spin"
+                  />
+                ) : (
+                  <Send size={17} />
+                )}
+              </button>
+            </form>
+          </div>
+        </section>
       )}
 
+      {/* FLOATING CHAT BUTTON */}
       <button
         type="button"
-        onClick={() => setIsOpen((previous) => !previous)}
-        className="flex h-14 items-center gap-3 rounded-full bg-[#191816] px-5 text-white shadow-xl transition hover:bg-[#a37547]"
+        onClick={() => {
+          if (isOpen) {
+            closeChat();
+          } else {
+            setIsOpen(true);
+          }
+        }}
+        aria-label={isOpen ? 'Close chat' : 'Open chat'}
+        aria-expanded={isOpen}
+        className="
+          group relative flex h-14 w-14
+          items-center justify-center
+          rounded-full border border-[#c39a6d]
+          bg-gradient-to-br from-[#b88a58] to-[#805832]
+          text-white
+          shadow-[0_8px_24px_rgba(128,88,50,0.35)]
+          transition-all duration-200
+          hover:-translate-y-0.5
+          hover:shadow-[0_10px_30px_rgba(128,88,50,0.45)]
+          sm:h-16 sm:w-16
+        "
       >
-        {isOpen ? <X size={21} /> : <MessageSquare size={21} />}
-        <span className="text-sm font-medium">
-          {isOpen ? 'Close chat' : 'Chat with us'}
-        </span>
+        {isOpen ? (
+          <X size={25} />
+        ) : (
+          <MessageSquare size={25} strokeWidth={1.8} />
+        )}
       </button>
-    </div>
+
+      {/* INPUT FOCUS STYLE */}
+      <style>{`
+        .maison-chat-input,
+        .maison-chat-input:hover,
+        .maison-chat-input:focus,
+        .maison-chat-input:focus-visible,
+        .maison-chat-input:active {
+          border: 0 !important;
+          outline: none !important;
+          box-shadow: none !important;
+          background: transparent !important;
+          --tw-ring-shadow: 0 0 #0000 !important;
+          --tw-ring-offset-shadow: 0 0 #0000 !important;
+          --tw-ring-offset-width: 0px !important;
+          -webkit-tap-highlight-color: transparent;
+          appearance: none;
+        }
+
+        .maison-chat-form:focus,
+        .maison-chat-form:focus-within {
+          outline: none !important;
+          box-shadow: none !important;
+          border-color: #e9e4dc !important;
+        }
+      `}</style>
+    </div>,
+    document.body
   );
 }
 
