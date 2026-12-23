@@ -14,11 +14,11 @@ const exploreLinks = [
 ];
 
 const customerLinks = [
-  { label: 'My Account', path: '/account' },
-  { label: 'My Orders', path: '/my-orders' },
-  { label: 'My Addresses', path: '/addresses' },
-  { label: 'Wishlist', path: '/wishlist' },
-  { label: 'Shopping Bag', path: '/cart' },
+  { label: 'My Account', to: '/account' },
+  { label: 'My Orders', to: '/my-orders' },
+  { label: 'My Addresses', to: '/addresses' },
+  { label: 'Wishlist', to: '/wishlist' },
+  { label: 'Shopping Bag', to: '/cart' },
 ];
 
 const supportLinks = [
@@ -231,19 +231,19 @@ function Footer() {
                 </Link>
 
                 {/* JOIN MAISON BUTTON */}
-              <Link
-  to="/register"
-  className="group mt-2 inline-flex min-h-[38px] w-full items-center justify-center gap-3 whitespace-nowrap rounded-md border border-[#191816] bg-[#191816] px-3 py-2 text-[10px] font-bold tracking-[0.14em] text-white! shadow-[0_3px_10px_rgba(25,24,22,0.10)] transition-colors duration-300 hover:border-[#a37547] hover:bg-[#a37547] hover:text-white!"
->
-  <span className="text-white!">
-    JOIN MAISON
-  </span>
+                <Link
+                  to="/register"
+                  className="group mt-2 inline-flex min-h-[38px] w-full items-center justify-center gap-3 whitespace-nowrap rounded-md border border-[#191816] bg-[#191816] px-3 py-2 text-[10px] font-bold tracking-[0.14em] text-white! shadow-[0_3px_10px_rgba(25,24,22,0.10)] transition-colors duration-300 hover:border-[#a37547] hover:bg-[#a37547] hover:text-white!"
+                >
+                  <span className="text-white!">
+                    JOIN MAISON
+                  </span>
 
-  <ArrowRight
-    size={14}
-    className="shrink-0 text-white! transition-transform duration-300 group-hover:translate-x-1"
-  />
-</Link>
+                  <ArrowRight
+                    size={14}
+                    className="shrink-0 text-white! transition-transform duration-300 group-hover:translate-x-1"
+                  />
+                </Link>
 
               </div>
             </div>
