@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -18,29 +17,36 @@ import { toast } from 'react-hot-toast';
 import reviewService from '../../services/reviewService';
 import bannerService from '../../services/bannerService';
 
+const containerClass =
+  'mx-auto w-full max-w-[1400px] px-4 sm:px-6 lg:px-8';
+
 function formatDate(value) {
   if (!value) return '';
 
   return new Date(value).toLocaleDateString('en-IN', {
     day: '2-digit',
-    month: 'long',
+    month: 'short',
     year: 'numeric',
   });
 }
 
-function RatingStars({ rating = 0, size = 15 }) {
-  const value = Math.max(0, Math.min(5, Number(rating)));
+function RatingStars({ rating = 0, size = 16 }) {
+  const value = Math.max(0, Math.min(5, Number(rating) || 0));
 
   return (
-    <div className="flex items-center gap-1">
+    <div
+      className="flex items-center gap-1"
+      aria-label={`${value} out of 5 stars`}
+    >
       {[1, 2, 3, 4, 5].map((star) => (
         <Star
           key={star}
           size={size}
+          strokeWidth={1.6}
           className={
             star <= value
               ? 'fill-[#a37547] text-[#a37547]'
-              : 'text-[#ded8ce]'
+              : 'fill-[#eee9e1] text-[#ded8ce]'
           }
         />
       ))}
@@ -63,7 +69,7 @@ function CustomerAvatar({ user }) {
       .toUpperCase() || 'C';
 
   return (
-    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#e8dfd2] bg-[#f1e9de] font-serif text-base font-semibold text-[#a37547]">
+    <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#e8dfd2] bg-[#f1e9de] font-serif text-base font-semibold text-[#a37547]">
       {user?.avatar && !failed ? (
         <img
           src={user.avatar}
@@ -83,61 +89,73 @@ function ReviewCard({ review }) {
   const product = review.product;
 
   return (
-    <article className="group flex h-full flex-col rounded-xl border border-[#e9e3da] bg-white p-6 shadow-[0_5px_25px_rgba(35,29,22,0.035)] transition duration-300 hover:-translate-y-1 hover:border-[#cbb89f] hover:shadow-[0_15px_35px_rgba(35,29,22,0.08)] sm:p-7">
-      <div className="flex items-center justify-between gap-3">
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-[#e7e1d8] bg-white p-5 shadow-[0_4px_16px_rgba(35,29,22,0.035)] transition-all duration-300 hover:-translate-y-1 hover:border-[#c6aa89] hover:shadow-[0_12px_30px_rgba(35,29,22,0.08)] sm:p-6">
+      {/* TOP ACCENT */}
+      <div className="absolute inset-x-0 top-0 h-[2px] origin-left scale-x-0 bg-[#a37547] transition-transform duration-300 group-hover:scale-x-100" />
+
+      {/* RATING */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <RatingStars rating={review.rating} />
 
         {review.isFeatured && (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f5eee6] px-3 py-1.5 text-[9px] font-bold uppercase tracking-wider text-[#a37547]">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#e9d9c5] bg-[#f7f0e7] px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.12em] text-[#a37547]">
             <Sparkles size={11} />
             Featured
           </span>
         )}
       </div>
 
-      <div className="relative mt-6 flex-1">
+      {/* REVIEW CONTENT */}
+      <div className="relative mt-5 flex-1">
         <Quote
           size={26}
-          className="absolute -left-1 -top-2 text-[#a37547]/15"
+          strokeWidth={1.4}
+          className="absolute left-0 top-0 text-[#a37547]/35"
         />
 
-        {review.title && (
-          <h3 className="relative mb-3 pl-7 font-serif text-xl font-semibold leading-snug text-[#29231f]">
-            {review.title}
-          </h3>
-        )}
+        <div className="pl-9">
+          {review.title && (
+            <h3 className="mb-2 font-serif text-xl font-semibold leading-snug text-[#29231f]">
+              {review.title}
+            </h3>
+          )}
 
-        <p className="relative whitespace-pre-line pl-7 text-sm leading-7 text-[#6d665e]">
-          {review.comment || 'No written review.'}
-        </p>
+          <p className="whitespace-pre-line text-sm leading-7 text-[#6d665e]">
+            {review.comment || 'No written review.'}
+          </p>
+        </div>
       </div>
 
-      <div className="mt-7 border-t border-[#eee9e2] pt-5">
+      {/* CUSTOMER DETAILS */}
+      <div className="mt-6 border-t border-[#eee9e2] pt-4">
         <div className="flex items-center gap-3">
           <CustomerAvatar user={user} />
 
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-[#29231f]">
-              {user?.name || 'Verified Customer'}
+              {user?.name || 'MAISON Customer'}
             </p>
 
-            <p className="mt-1 text-[11px] text-[#999188]">
+            <p className="mt-0.5 text-xs text-[#928a80]">
               Customer review
             </p>
           </div>
 
-          <span className="shrink-0 text-[10px] text-[#999188]">
-            {formatDate(review.createdAt)}
-          </span>
+          {review.createdAt && (
+            <span className="shrink-0 text-[11px] text-[#928a80]">
+              {formatDate(review.createdAt)}
+            </span>
+          )}
         </div>
 
+        {/* REVIEWED PRODUCT */}
         {product && (
           <Link
             to={product._id ? `/product/${product._id}` : '/shop'}
-            className="mt-4 flex items-center justify-between gap-3 rounded-lg bg-[#faf8f5] px-4 py-3 transition hover:bg-[#f3ede5]"
+            className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-[#eee8df] bg-[#faf8f5] px-3.5 py-3 transition-colors hover:border-[#cbb89f] hover:bg-[#f4eee5]"
           >
             <div className="min-w-0">
-              <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-[#a37547]">
+              <p className="text-[9px] font-semibold uppercase tracking-[0.15em] text-[#a37547]">
                 Reviewed product
               </p>
 
@@ -148,12 +166,36 @@ function ReviewCard({ review }) {
 
             <ArrowRight
               size={15}
-              className="shrink-0 text-[#a37547] transition group-hover:translate-x-1"
+              className="shrink-0 text-[#a37547]"
             />
           </Link>
         )}
       </div>
     </article>
+  );
+}
+
+function ReviewSkeleton() {
+  return (
+    <div className="animate-pulse rounded-xl border border-[#e9e3da] bg-white p-6">
+      <div className="h-4 w-28 rounded bg-[#eee7dc]" />
+      <div className="mt-6 h-5 w-3/4 rounded bg-[#eee7dc]" />
+
+      <div className="mt-4 space-y-2">
+        <div className="h-3 w-full rounded bg-[#f1ece5]" />
+        <div className="h-3 w-full rounded bg-[#f1ece5]" />
+        <div className="h-3 w-2/3 rounded bg-[#f1ece5]" />
+      </div>
+
+      <div className="mt-6 flex items-center gap-3 border-t border-[#eee9e2] pt-4">
+        <div className="h-11 w-11 rounded-full bg-[#eee7dc]" />
+
+        <div className="flex-1 space-y-2">
+          <div className="h-3 w-24 rounded bg-[#eee7dc]" />
+          <div className="h-2 w-16 rounded bg-[#f1ece5]" />
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -173,22 +215,21 @@ export default function Reviews() {
 
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
-
   const [pageBanner, setPageBanner] = useState(null);
 
-  // Load Reviews page banner from admin
+  // ADMIN-MANAGED REVIEWS BANNER
   useEffect(() => {
     let cancelled = false;
 
     const loadBanner = async () => {
       try {
-        const response = await bannerService.getPublicBanners('reviews');
-        const banners = response?.banners || [];
+        const response =
+          await bannerService.getPublicBanners('reviews');
 
         if (!cancelled) {
-          setPageBanner(banners[0] || null);
+          setPageBanner(response?.banners?.[0] || null);
         }
-      } catch (error) {
+      } catch {
         if (!cancelled) {
           setPageBanner(null);
         }
@@ -202,6 +243,7 @@ export default function Reviews() {
     };
   }, []);
 
+  // LOAD CUSTOMER REVIEWS
   const loadReviews = async (currentPage = 1) => {
     setLoading(true);
 
@@ -242,264 +284,311 @@ export default function Reviews() {
   }, [page]);
 
   const heroImage =
-    pageBanner?.mobileImage || pageBanner?.image || '';
+    pageBanner?.image || pageBanner?.mobileImage || '';
+
+  const mobileHeroImage =
+    pageBanner?.mobileImage || heroImage;
+
+  const averageRating = Number(stats.averageRating || 0);
+  const totalReviews = Number(stats.totalReviews || 0);
 
   return (
-    <main className="min-h-screen bg-[#faf9f6]">
-      {/* HERO - ADMIN MANAGED BANNER */}
+    <main className="min-h-screen bg-[#f7f5f1]">
+      {/* HERO SECTION */}
       <section className="relative overflow-hidden border-b border-[#e9e3da] bg-[#211e1a]">
         {heroImage && (
-          <img
-            src={heroImage}
-            alt={pageBanner?.title || 'MAISON Customer Reviews'}
-            className="absolute inset-0 h-full w-full object-cover"
-          />
+          <picture>
+            <source
+              media="(max-width: 640px)"
+              srcSet={mobileHeroImage}
+            />
+
+            <img
+              src={heroImage}
+              alt={pageBanner?.title || 'MAISON Customer Reviews'}
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+          </picture>
         )}
 
         <div
           className={`absolute inset-0 ${
             heroImage
               ? 'bg-[#191816]/65'
-              : 'bg-gradient-to-br from-[#211e1a] via-[#29231f] to-[#191816]'
+              : 'bg-gradient-to-br from-[#211e1a] via-[#302820] to-[#191816]'
           }`}
         />
 
-        {!heroImage && (
-          <>
-            <div className="absolute -right-24 -top-32 h-[380px] w-[380px] rounded-full border border-[#a37547]/15" />
+        {/* DECORATIVE DETAILS */}
+        <div className="pointer-events-none absolute -right-20 -top-28 h-72 w-72 rounded-full border border-[#a37547]/20 sm:h-96 sm:w-96" />
 
-            <div className="absolute -right-10 -top-16 h-[280px] w-[280px] rounded-full border border-[#a37547]/15" />
-          </>
-        )}
+        <div className="pointer-events-none absolute -right-10 -top-16 h-56 w-56 rounded-full border border-[#a37547]/15 sm:h-72 sm:w-72" />
 
-        <div className="relative mx-auto max-w-[1200px] px-5 py-20 text-center sm:px-8 sm:py-28">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.38em] text-[#c49a6c]">
-            The MAISON experience
-          </p>
+        <div className="pointer-events-none absolute -bottom-36 -left-24 h-72 w-72 rounded-full border border-[#a37547]/15" />
 
-          <h1 className="mt-5 font-serif text-4xl font-medium tracking-wide text-[#f8f5ef] sm:text-6xl">
-            {pageBanner?.title || 'Words of Appreciation'}
+        <div
+          className={`${containerClass} relative z-10 py-14 text-center sm:py-16 lg:py-20`}
+        >
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#c49a6c]/30 bg-white/5 px-4 py-2">
+            <Sparkles
+              size={13}
+              className="text-[#c49a6c]"
+            />
+
+            <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#d6b58e]">
+              The MAISON Experience
+            </span>
+          </div>
+
+          <h1 className="mt-5 font-serif text-4xl font-medium leading-tight text-[#f8f5ef] sm:text-5xl lg:text-6xl">
+            {pageBanner?.title || 'Customer Reviews'}
           </h1>
 
-          <p className="mx-auto mt-5 max-w-xl text-sm leading-7 text-white/75 sm:text-base">
+          <p className="mx-auto mt-4 max-w-xl text-sm leading-7 text-white/75 sm:text-base">
             {pageBanner?.subtitle ||
-              'Discover what our customers have to say about their experience with the MAISON collection.'}
+              'Explore genuine customer stories, product experiences and feedback from the MAISON community.'}
           </p>
 
-          <div className="mx-auto mt-8 flex items-center justify-center gap-2">
-            <span className="h-px w-10 bg-[#a37547]" />
+          <div className="mt-6 flex items-center justify-center gap-2">
+            <span className="h-px w-9 bg-[#a37547]" />
             <span className="h-1.5 w-1.5 rotate-45 bg-[#c49a6c]" />
-            <span className="h-px w-10 bg-[#a37547]" />
+            <span className="h-px w-9 bg-[#a37547]" />
           </div>
         </div>
       </section>
 
-      {/* RATING SUMMARY */}
-      <section className="relative z-10 mx-auto -mt-8 max-w-[1000px] px-5 sm:px-8">
-        <div className="grid overflow-hidden rounded-xl border border-[#e9e3da] bg-white shadow-[0_12px_40px_rgba(35,29,22,0.07)] sm:grid-cols-2">
-          <div className="flex items-center justify-center gap-5 border-b border-[#eee9e2] p-7 sm:border-b-0 sm:border-r">
-            <div>
-              <p className="font-serif text-5xl font-semibold text-[#29231f]">
-                {Number(stats.averageRating || 0).toFixed(1)}
-              </p>
+      {/* MAIN CONTENT */}
+      <div className={containerClass}>
+        {/* RATING SUMMARY */}
+        <section className="relative z-10 -mt-5">
+          <div className="grid overflow-hidden rounded-xl border border-[#e6dfd5] bg-white shadow-[0_8px_25px_rgba(35,29,22,0.06)] sm:grid-cols-2">
+            {/* AVERAGE RATING */}
+            <div className="flex items-center justify-center gap-4 border-b border-[#eee9e2] px-5 py-5 sm:border-b-0 sm:border-r">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#e8d9c7] bg-[#f7f0e7]">
+                <Star
+                  size={23}
+                  className="fill-[#a37547] text-[#a37547]"
+                />
+              </div>
 
-              <div className="mt-2">
-                <RatingStars rating={stats.averageRating} size={17} />
+              <div>
+                <div className="flex items-center gap-2">
+                  <p className="font-serif text-3xl font-semibold leading-none text-[#29231f]">
+                    {averageRating.toFixed(1)}
+                  </p>
+
+                  <span className="text-sm text-[#928a80]">
+                    / 5
+                  </span>
+                </div>
+
+                <div className="mt-2">
+                  <RatingStars
+                    rating={averageRating}
+                    size={14}
+                  />
+                </div>
+              </div>
+
+              <div className="border-l border-[#eee9e2] pl-4">
+                <p className="text-sm font-semibold text-[#29231f]">
+                  Average rating
+                </p>
+
+                <p className="mt-1 text-xs text-[#928a80]">
+                  Customer satisfaction
+                </p>
               </div>
             </div>
 
-            <div className="border-l border-[#eee9e2] pl-5">
-              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#a37547]">
-                Customer rating
-              </p>
-
-              <p className="mt-2 text-xs text-[#858078]">
-                Based on published reviews
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-center gap-5 p-7">
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#f5eee6]">
-              <MessageSquare
-                size={25}
-                className="text-[#a37547]"
-              />
-            </div>
-
-            <div>
-              <p className="font-serif text-4xl font-semibold text-[#29231f]">
-                {Number(stats.totalReviews || 0).toLocaleString('en-IN')}
-              </p>
-
-              <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[#a37547]">
-                Published reviews
-              </p>
-
-              <p className="mt-1 text-xs text-[#858078]">
-                Shared by our customers
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* REVIEWS */}
-      <section className="mx-auto max-w-[1400px] px-5 pb-20 pt-16 sm:px-8 lg:px-12">
-        <div className="mb-9 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-[#a37547]">
-              Customer stories
-            </p>
-
-            <h2 className="mt-2 font-serif text-3xl font-semibold text-[#29231f] sm:text-4xl">
-              What Our Customers Say
-            </h2>
-
-            <p className="mt-3 text-sm text-[#858078]">
-              Genuine feedback from the MAISON community.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => loadReviews(page)}
-            disabled={loading}
-            className="inline-flex items-center justify-center gap-2 self-start rounded-lg border border-[#e5ded4] bg-white px-4 py-3 text-xs font-semibold text-[#514940] transition hover:border-[#a37547] hover:text-[#a37547] disabled:opacity-50 sm:self-auto"
-          >
-            <RefreshCw
-              size={15}
-              className={loading ? 'animate-spin' : ''}
-            />
-            Refresh reviews
-          </button>
-        </div>
-
-        {loading ? (
-          <div className="flex min-h-[300px] items-center justify-center">
-            <div className="flex items-center gap-3 text-sm text-[#858078]">
-              <RefreshCw
-                size={20}
-                className="animate-spin text-[#a37547]"
-              />
-              Loading customer reviews...
-            </div>
-          </div>
-        ) : reviews.length === 0 ? (
-          <div className="rounded-xl border border-[#e9e3da] bg-white px-6 py-20 text-center">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#f5eee6]">
-              <UserRound
-                size={28}
-                className="text-[#a37547]"
-              />
-            </div>
-
-            <h3 className="mt-5 font-serif text-2xl font-semibold text-[#29231f]">
-              Be the first to share your experience
-            </h3>
-
-            <p className="mx-auto mt-3 max-w-md text-sm leading-7 text-[#858078]">
-              Our customer stories will appear here once reviews
-              have been approved.
-            </p>
-
-            <Link
-              to="/shop"
-              className="mt-7 inline-flex items-center gap-2 bg-[#a37547] px-6 py-3.5 text-[10px] font-bold uppercase tracking-[0.16em] text-white transition hover:bg-[#805832]"
-            >
-              Explore collection
-              <ArrowRight size={14} />
-            </Link>
-          </div>
-        ) : (
-          <>
-            <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-              {reviews.map((review) => (
-                <ReviewCard
-                  key={review._id}
-                  review={review}
+            {/* TOTAL REVIEWS */}
+            <div className="flex items-center justify-center gap-4 px-5 py-5">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#e8d9c7] bg-[#f7f0e7]">
+                <MessageSquare
+                  size={23}
+                  className="text-[#a37547]"
                 />
+              </div>
+
+              <div>
+                <p className="font-serif text-3xl font-semibold leading-none text-[#29231f]">
+                  {totalReviews.toLocaleString('en-IN')}
+                </p>
+
+                <p className="mt-1 text-xs text-[#928a80]">
+                  Published reviews
+                </p>
+              </div>
+
+              <div className="border-l border-[#eee9e2] pl-4">
+                <p className="text-sm font-semibold text-[#29231f]">
+                  Customer stories
+                </p>
+
+                <p className="mt-1 text-xs text-[#928a80]">
+                  Shared by our community
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* CUSTOMER REVIEWS */}
+        <section className="py-10 sm:py-12 lg:py-14">
+          <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div>
+              <div className="flex items-center gap-2.5">
+                <span className="h-px w-6 bg-[#a37547]" />
+
+                <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#a37547]">
+                  Customer Stories
+                </p>
+              </div>
+
+              <h2 className="mt-2 font-serif text-3xl font-semibold leading-tight text-[#29231f] sm:text-4xl">
+                What Our Customers Say
+              </h2>
+
+              <p className="mt-2 text-sm leading-6 text-[#858078]">
+                Genuine feedback from the MAISON community.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => loadReviews(page)}
+              disabled={loading}
+              className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-lg border border-[#e3dcd1] bg-white px-4 text-xs font-semibold text-[#514940] shadow-sm transition hover:border-[#a37547] hover:text-[#a37547] disabled:cursor-not-allowed disabled:opacity-60 sm:self-auto"
+            >
+              <RefreshCw
+                size={14}
+                className={loading ? 'animate-spin' : ''}
+              />
+
+              Refresh reviews
+            </button>
+          </div>
+
+          {/* LOADING */}
+          {loading ? (
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+              {[1, 2, 3].map((item) => (
+                <ReviewSkeleton key={item} />
               ))}
             </div>
-
-            {/* PAGINATION */}
-            {pagination.pages > 1 && (
-              <div className="mt-12 flex flex-wrap items-center justify-center gap-3">
-                <button
-                  type="button"
-                  disabled={page <= 1 || loading}
-                  onClick={() => setPage((current) => current - 1)}
-                  className="flex h-11 items-center gap-2 rounded-lg border border-[#e5ded4] bg-white px-4 text-xs font-semibold text-[#514940] transition hover:border-[#a37547] hover:text-[#a37547] disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <ChevronLeft size={16} />
-                  Previous
-                </button>
-
-                <span className="px-3 text-xs font-medium text-[#858078]">
-                  Page {pagination.page || page} of {pagination.pages}
-                </span>
-
-                <button
-                  type="button"
-                  disabled={page >= pagination.pages || loading}
-                  onClick={() => setPage((current) => current + 1)}
-                  className="flex h-11 items-center gap-2 rounded-lg border border-[#e5ded4] bg-white px-4 text-xs font-semibold text-[#514940] transition hover:border-[#a37547] hover:text-[#a37547] disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  Next
-                  <ChevronRight size={16} />
-                </button>
+          ) : reviews.length === 0 ? (
+            /* EMPTY STATE */
+            <div className="rounded-xl border border-[#e6dfd5] bg-white px-6 py-12 text-center shadow-[0_4px_16px_rgba(35,29,22,0.035)] sm:py-14">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl border border-[#e8d9c7] bg-[#f7f0e7]">
+                <UserRound
+                  size={25}
+                  className="text-[#a37547]"
+                />
               </div>
-            )}
-          </>
-        )}
-      </section>
 
-      {/* BOTTOM CTA */}
-      <section className="relative overflow-hidden bg-[#eeeae3] px-6 py-24 text-center md:py-32">
-        <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full border border-[#a37547]/15" />
+              <h3 className="mt-4 font-serif text-2xl font-semibold text-[#29231f]">
+                No reviews yet
+              </h3>
 
-        <div className="pointer-events-none absolute -bottom-32 -left-20 h-80 w-80 rounded-full border border-[#a37547]/15" />
+              <p className="mx-auto mt-2 max-w-md text-sm leading-7 text-[#858078]">
+                Customer reviews will appear here once they have
+                been approved.
+              </p>
 
-        <div className="contact-reveal relative z-10 mx-auto max-w-3xl">
-          <p className="mb-6 text-[10px] font-semibold tracking-[0.45em] text-[#a37547]">
-            YOUR EXPERIENCE MATTERS
-          </p>
+              <Link
+                to="/shop"
+                className="mt-5 inline-flex items-center justify-center gap-2 rounded-lg bg-[#191816] px-5 py-3 text-xs font-semibold text-white transition hover:bg-[#a37547]"
+              >
+                Explore collection
+                <ArrowRight size={15} />
+              </Link>
+            </div>
+          ) : (
+            <>
+              {/* REVIEW CARDS */}
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+                {reviews.map((review) => (
+                  <ReviewCard
+                    key={review._id}
+                    review={review}
+                  />
+                ))}
+              </div>
 
-          <h2 className="font-serif text-4xl font-light leading-tight text-[#25231f] md:text-6xl">
-            Your story could
-            <span className="mt-2 block italic text-[#a37547]">
-              inspire someone.
-            </span>
-          </h2>
+              {/* PAGINATION */}
+              {pagination.pages > 1 && (
+                <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    disabled={page <= 1 || loading}
+                    onClick={() =>
+                      setPage((current) => current - 1)
+                    }
+                    className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#e3dcd1] bg-white px-4 text-xs font-semibold text-[#514940] transition hover:border-[#a37547] hover:text-[#a37547] disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <ChevronLeft size={15} />
+                    Previous
+                  </button>
 
-          <p className="mx-auto mt-7 max-w-lg text-sm leading-8 text-[#77716a]">
-            Have you found something you love at MAISON? Share your
-            experience and help others discover pieces worth keeping.
-          </p>
+                  <span className="rounded-lg border border-[#e9e3da] bg-[#f1ece4] px-4 py-2.5 text-xs font-medium text-[#6d665e]">
+                    Page {pagination.page || page} of{' '}
+                    {pagination.pages}
+                  </span>
 
-        <Link
+                  <button
+                    type="button"
+                    disabled={page >= pagination.pages || loading}
+                    onClick={() =>
+                      setPage((current) => current + 1)
+                    }
+                    className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#e3dcd1] bg-white px-4 text-xs font-semibold text-[#514940] transition hover:border-[#a37547] hover:text-[#a37547] disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    Next
+                    <ChevronRight size={15} />
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+
+        {/* BOTTOM CTA */}
+        <section className="pb-10 sm:pb-12 lg:pb-14">
+          <div className="relative overflow-hidden rounded-2xl border border-[#e3d9cb] bg-[#eeeae3] px-5 py-8 sm:px-8 sm:py-10 lg:px-10">
+            <div className="pointer-events-none absolute -right-16 -top-24 h-56 w-56 rounded-full border border-[#a37547]/20" />
+
+            <div className="pointer-events-none absolute -bottom-32 -left-16 h-64 w-64 rounded-full border border-[#a37547]/15" />
+
+            <div className="relative z-10 flex flex-col items-start justify-between gap-5 md:flex-row md:items-center">
+              <div className="max-w-2xl">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#a37547]">
+                  MAISON Collection
+                </p>
+
+                <h2 className="mt-2 font-serif text-3xl font-medium leading-tight text-[#29231f] sm:text-4xl">
+                  Discover your next favourite.
+                </h2>
+
+                <p className="mt-2 text-sm leading-6 text-[#77716a]">
+                  Explore the collection and find pieces loved by
+                  our customers.
+                </p>
+              </div>
+<Link
   to="/shop"
-  className="contact-bottom-button mt-10 inline-flex min-h-[54px] w-full max-w-[310px] items-center justify-center gap-4 rounded-sm !bg-black px-6 py-4 text-center text-[10px] font-semibold tracking-[0.18em] !text-white shadow-md transition-all duration-300 hover:!bg-[#a37547] sm:w-auto sm:min-w-[280px] sm:px-10"
+  className="group inline-flex min-h-[46px] w-full shrink-0 items-center justify-center gap-3 rounded-lg border border-[#a37547] !bg-[#a37547] px-6 py-3 text-[11px] font-semibold uppercase tracking-[0.12em] !text-white shadow-sm transition-all duration-300 hover:!border-[#191816] hover:!bg-[#191816] sm:w-auto"
 >
-  <span className="!text-white">DISCOVER THE COLLECTION</span>
+  Discover collection
+
   <ArrowUpRight
-    size={17}
-    strokeWidth={1.7}
-    className="shrink-0 !text-white"
+    size={16}
+    className="shrink-0 !text-white transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
   />
 </Link>
-
-          <div className="mx-auto mt-12 h-px w-14 bg-[#a37547]/50" />
-
-          <p className="mt-7 font-serif text-2xl italic tracking-wide text-[#a37547]">
-            MAISON
-          </p>
-
-          <p className="mt-2 text-[9px] tracking-[0.35em] text-[#928a80]">
-            PREMIUM COLLECTION
-          </p>
-        </div>
-      </section>
+            </div>
+          </div>
+        </section>
+      </div>
     </main>
   );
 }

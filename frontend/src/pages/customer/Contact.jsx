@@ -1,15 +1,19 @@
-
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
+
 import {
   ArrowRight,
   ArrowUpRight,
+  Check,
+  Headphones,
   Mail,
   MessageCircle,
   Send,
+  ShoppingBag,
   Sparkles,
 } from 'lucide-react';
+
 import api from '../../store/api/apiSlice';
 
 const initialForm = {
@@ -18,6 +22,24 @@ const initialForm = {
   subject: '',
   message: '',
 };
+
+const supportCards = [
+  {
+    icon: Mail,
+    title: 'Email Support',
+    description: 'Send us your questions using the contact form.',
+  },
+  {
+    icon: MessageCircle,
+    title: 'Personal Assistance',
+    description: 'Need help choosing something? We are here to assist.',
+  },
+  {
+    icon: Sparkles,
+    title: 'The Maison Promise',
+    description: 'Thoughtful service at every step of your experience.',
+  },
+];
 
 const getBannerList = (response) => {
   const data = response?.data;
@@ -32,16 +54,41 @@ const getBannerList = (response) => {
 
 const getBannerImage = (image) => {
   if (!image) return '';
-
   if (typeof image === 'string') return image;
 
   return image.url || image.secure_url || image.imageUrl || '';
 };
 
+const containerClass =
+  'mx-auto w-full max-w-[1450px] px-4 sm:px-6 lg:px-8';
+
+const fieldClass = `
+  maison-contact-field
+  block w-full min-w-0 rounded-lg
+  border border-[#e4ddd3]
+  bg-[#fcfbf9] px-3
+  text-[13px] text-[#25231f]
+  placeholder:text-[#a49d94]
+`;
+
+const labelClass = `
+  mb-1.5 block
+  text-[10px] font-semibold
+  tracking-[0.12em] text-[#514a42]
+`;
+
 function Contact() {
   const [form, setForm] = useState(initialForm);
-  const [loading, setLoading] = useState(false);
+  const [submitStatus, setSubmitStatus] = useState('idle');
   const [banner, setBanner] = useState(null);
+  const [failedBannerImage, setFailedBannerImage] = useState('');
+
+  const successTimer = useRef(null);
+  const submittingRef = useRef(false);
+  const pageRef = useRef(null);
+
+  const loading = submitStatus === 'sending';
+  const success = submitStatus === 'success';
 
   const loadBanner = useCallback(async () => {
     try {
@@ -56,7 +103,8 @@ function Contact() {
             getBannerImage(item.image || item.imageUrl)
         )
         .sort(
-          (a, b) => Number(a.sortOrder || 0) - Number(b.sortOrder || 0)
+          (a, b) =>
+            Number(a.sortOrder || 0) - Number(b.sortOrder || 0)
         );
 
       setBanner(banners[0] || null);
@@ -87,12 +135,20 @@ function Contact() {
   }, [loadBanner]);
 
   useEffect(() => {
-    const elements = document.querySelectorAll('.contact-reveal');
+    const elements = pageRef.current?.querySelectorAll(
+      '.maison-contact-reveal'
+    );
 
-    if (!('IntersectionObserver' in window)) {
-      elements.forEach((element) =>
-        element.classList.add('contact-visible')
-      );
+    if (!elements) return;
+
+    if (
+      !('IntersectionObserver' in window) ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      elements.forEach((element) => {
+        element.classList.add('is-visible');
+      });
+
       return;
     }
 
@@ -100,17 +156,27 @@ function Contact() {
       (entries) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting) {
-            entry.target.classList.add('contact-visible');
+            entry.target.classList.add('is-visible');
             observer.unobserve(entry.target);
           }
         });
       },
-      { threshold: 0.12, rootMargin: '0px 0px -35px 0px' }
+      { threshold: 0.08 }
     );
 
-    elements.forEach((element) => observer.observe(element));
+    elements.forEach((element) => {
+      observer.observe(element);
+    });
 
     return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (successTimer.current) {
+        clearTimeout(successTimer.current);
+      }
+    };
   }, []);
 
   const change = (event) => {
@@ -120,31 +186,59 @@ function Contact() {
       ...previous,
       [name]: value,
     }));
+
+    if (submitStatus === 'success') {
+      setSubmitStatus('idle');
+    }
   };
 
   const submit = async (event) => {
     event.preventDefault();
 
-    if (loading) return;
+    if (submittingRef.current) return;
 
-    setLoading(true);
+    const payload = {
+      name: form.name.trim(),
+      email: form.email.trim(),
+      subject: form.subject.trim(),
+      message: form.message.trim(),
+    };
+
+    if (Object.values(payload).some((value) => !value)) {
+      toast.error('Please complete all required fields.');
+      return;
+    }
+
+    if (successTimer.current) {
+      clearTimeout(successTimer.current);
+    }
+
+    submittingRef.current = true;
+    setSubmitStatus('sending');
 
     try {
-      const response = await api.post('/contact', form);
+      const response = await api.post('/contact', payload);
+
+      setForm(initialForm);
+      setSubmitStatus('success');
 
       toast.success(
-        response.data.message ||
+        response.data?.message ||
           'Your message has been sent successfully.'
       );
 
-      setForm(initialForm);
+      successTimer.current = setTimeout(() => {
+        setSubmitStatus('idle');
+      }, 3000);
     } catch (error) {
+      setSubmitStatus('idle');
+
       toast.error(
         error.response?.data?.message ||
           'Unable to send your message. Please try again.'
       );
     } finally {
-      setLoading(false);
+      submittingRef.current = false;
     }
   };
 
@@ -157,139 +251,185 @@ function Contact() {
   );
 
   return (
-    <main className="overflow-hidden bg-[#faf9f6] text-[#25231f]">
+    <main
+      ref={pageRef}
+      className="maison-contact-page overflow-hidden bg-[#faf9f6] text-[#25231f]"
+    >
       <style>{`
-        .contact-reveal {
+        .maison-contact-reveal {
           opacity: 0;
-          transform: translateY(30px);
-          transition: opacity 800ms ease,
-            transform 800ms cubic-bezier(.2,.7,.2,1);
+          transform: translateY(18px);
+          transition:
+            opacity 650ms ease,
+            transform 650ms cubic-bezier(.2,.7,.2,1);
         }
 
-        .contact-visible {
+        .maison-contact-reveal.is-visible {
           opacity: 1;
           transform: translateY(0);
         }
 
-        .contact-delay-1 { transition-delay: 120ms; }
-        .contact-delay-2 { transition-delay: 240ms; }
-
-        .contact-field {
-          border: 1px solid #e7e1d8;
-          background: #fff;
-          transition: border-color 250ms ease,
-            box-shadow 250ms ease,
-            background-color 250ms ease;
+        .maison-contact-delay {
+          transition-delay: 100ms;
         }
 
-        .contact-field:focus {
-          border-color: #a37547;
-          background: #fff;
-          box-shadow: 0 0 0 3px rgba(163,117,71,.09);
+        .maison-contact-field {
           outline: none;
+          transition:
+            border-color 250ms ease,
+            background-color 250ms ease,
+            box-shadow 250ms ease;
         }
 
-        .contact-field::placeholder {
-          color: #a8a29a;
+        .maison-contact-field:hover {
+          border-color: #c9b49c;
         }
 
-        .contact-submit {
-          background: #25231f;
-          color: white;
-          transition: background-color 300ms ease,
-            transform 300ms ease,
-            box-shadow 300ms ease;
+        .maison-contact-field:focus {
+          border-color: #a37547;
+          background: #ffffff;
+          box-shadow: 0 0 0 3px rgba(163,117,71,.11);
         }
 
-        .contact-submit:hover:not(:disabled) {
-          background: #a37547;
-          transform: translateY(-3px);
-          box-shadow: 0 12px 25px rgba(163,117,71,.23);
-        }
-
-        .contact-submit:disabled {
+        .maison-contact-field:disabled {
+          opacity: .7;
           cursor: not-allowed;
-          opacity: .65;
         }
 
-        .contact-info-card {
-          transition: transform 300ms ease,
+        .maison-contact-card {
+          transition:
+            transform 300ms ease,
             border-color 300ms ease,
             box-shadow 300ms ease;
         }
 
-        .contact-info-card:hover {
-          transform: translateY(-5px);
-          border-color: #c5a17e;
-          box-shadow: 0 12px 30px rgba(37,35,31,.05);
+        .maison-contact-card:hover {
+          transform: translateY(-2px);
+          border-color: #c9a77f;
+          box-shadow: 0 8px 20px rgba(55,43,30,.07);
         }
 
-        .contact-bottom-button {
+        .maison-send-button {
           position: relative;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 18px;
-          overflow: hidden;
           isolation: isolate;
-          background: #25231f !important;
-          color: #ffffff !important;
-          border: 1px solid #25231f;
-          transition: all 350ms ease !important;
+          overflow: hidden;
+          background: #191816;
+          color: #ffffff;
+          transition:
+            background-color 300ms ease,
+            transform 300ms ease,
+            box-shadow 300ms ease;
         }
 
-        .contact-bottom-button::before {
+        .maison-send-button::before {
           content: "";
           position: absolute;
           inset: 0;
           z-index: -1;
-          background: #a37547;
-          transform: translateY(101%);
+          background: linear-gradient(
+            110deg,
+            #8d623b,
+            #b88b5d
+          );
+          transform: translateY(102%);
           transition: transform 350ms cubic-bezier(.2,.7,.2,1);
         }
 
-        .contact-bottom-button:hover {
-          color: #ffffff !important;
-          border-color: #a37547 !important;
-          transform: translateY(-4px);
-          box-shadow: 0 14px 30px rgba(163,117,71,.28);
-        }
-
-        .contact-bottom-button:hover::before {
+        .maison-send-button:hover:not(:disabled)::before {
           transform: translateY(0);
         }
 
-        .contact-bottom-button svg {
-          transition: transform 350ms ease;
+        .maison-send-button:hover:not(:disabled) {
+          transform: translateY(-2px);
+          box-shadow: 0 8px 20px rgba(163,117,71,.22);
         }
 
-        .contact-bottom-button:hover svg {
-          transform: translate(4px, -4px);
+        .maison-send-button:active:not(:disabled) {
+          transform: scale(.985);
         }
 
-        .contact-bottom-button:focus-visible {
+        .maison-send-button:focus-visible {
           outline: 2px solid #a37547;
-          outline-offset: 5px;
+          outline-offset: 4px;
+        }
+
+        .maison-send-button:disabled {
+          cursor: wait;
+        }
+
+        .maison-send-button.is-success {
+          background: #45664e;
+          cursor: default;
+        }
+
+        .maison-button-arrow {
+          transition: transform 300ms ease;
+        }
+
+        .maison-send-button:hover .maison-button-arrow {
+          transform: translateX(5px);
+        }
+
+        .maison-success-icon {
+          animation: maisonSuccessPop 400ms cubic-bezier(.2,.8,.2,1);
+        }
+
+        @keyframes maisonSuccessPop {
+          0% {
+            opacity: 0;
+            transform: scale(.4);
+          }
+          70% {
+            transform: scale(1.15);
+          }
+          100% {
+            opacity: 1;
+            transform: scale(1);
+          }
+        }
+
+        .maison-collection-link {
+          background: #191816;
+          color: #ffffff;
+          transition:
+            transform 300ms ease,
+            background-color 300ms ease,
+            box-shadow 300ms ease;
+        }
+
+        .maison-collection-link:hover {
+          background: #a37547;
+          transform: translateY(-2px);
+          box-shadow: 0 8px 20px rgba(163,117,71,.2);
         }
 
         @media (prefers-reduced-motion: reduce) {
-          .contact-reveal,
-          .contact-field,
-          .contact-submit,
-          .contact-info-card,
-          .contact-bottom-button {
+          .maison-contact-reveal,
+          .maison-contact-field,
+          .maison-contact-card,
+          .maison-send-button,
+          .maison-send-button::before,
+          .maison-button-arrow,
+          .maison-collection-link {
             transition: none !important;
+          }
+
+          .maison-contact-reveal {
+            opacity: 1 !important;
             transform: none !important;
+          }
+
+          .maison-success-icon {
+            animation: none !important;
           }
         }
       `}</style>
 
-      {/* DYNAMIC CONTACT BANNER */}
-      <section className="px-5 pt-8 sm:px-8 sm:pt-10 lg:px-12">
-        <div
-          className="relative mx-auto flex min-h-[340px] max-w-[1420px] items-center overflow-hidden rounded-2xl border border-[#e9e4dc] bg-[#25231f] shadow-[0_18px_55px_rgba(37,35,31,0.10)] sm:min-h-[410px] lg:min-h-[470px]"
-        >
-          {bannerImage && (
+      {/* HERO BANNER */}
+      <section className={`${containerClass} pt-5 sm:pt-7`}>
+        <div className="relative flex min-h-[240px] w-full items-center overflow-hidden rounded-[20px] border border-[#e4ddd3] bg-[#29241f] shadow-[0_12px_35px_rgba(37,35,31,.10)] sm:min-h-[280px] lg:min-h-[320px]">
+
+          {bannerImage && failedBannerImage !== bannerImage && (
             <picture className="absolute inset-0 block">
               {mobileBannerImage && (
                 <source
@@ -300,329 +440,360 @@ function Contact() {
 
               <img
                 src={bannerImage}
-                alt={banner?.title || 'MAISON contact banner'}
+                alt={banner?.title || 'Maison contact banner'}
                 className="h-full w-full object-cover object-center"
-                onError={(event) => {
-                  event.currentTarget.style.display = 'none';
-                }}
+                onError={() => setFailedBannerImage(bannerImage)}
               />
             </picture>
           )}
 
-          <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/45 to-black/20" />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/10" />
+          {/* Overlay */}
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#191816]/90 via-[#191816]/65 to-[#191816]/25" />
 
-          <div className="pointer-events-none absolute inset-4 rounded-xl border border-white/20 sm:inset-6" />
+          <div className="pointer-events-none absolute inset-3 rounded-[14px] border border-white/20 sm:inset-5" />
 
-          <div className="contact-reveal relative z-10 w-full max-w-3xl px-8 py-20 text-white sm:px-12 lg:px-16">
-            <p className="mb-6 text-[10px] font-medium tracking-[0.4em] text-white/75">
-              {banner?.subtitle
-                ? 'THE MAISON EXPERIENCE'
-                : 'WE WOULD LOVE TO HEAR FROM YOU'}
-            </p>
+          {/* Hero Content */}
+          <div className="relative z-10 max-w-3xl px-8 py-12 text-white sm:px-14 lg:px-16">
+            <div className="mb-4 flex items-center gap-3">
+              <span className="h-px w-8 bg-[#c49a70]" />
 
-            <h1 className="font-serif text-5xl font-light leading-tight sm:text-6xl lg:text-7xl">
+              <p className="text-[10px] font-semibold tracking-[0.3em] text-[#e5c5a3]">
+                MAISON CONCIERGE
+              </p>
+            </div>
+
+            <h1 className="maison-heading text-4xl font-light leading-tight sm:text-5xl lg:text-6xl">
               {banner?.title || 'Get in touch.'}
             </h1>
 
-            <div className="my-7 h-px w-16 bg-[#c49a70]" />
-
-            <p className="max-w-xl text-sm leading-8 text-white/85 sm:text-base">
+            <p className="mt-3 max-w-lg text-sm leading-6 text-white/85 sm:text-base sm:leading-7">
               {banner?.subtitle ||
-                "Questions, feedback or simply want to say hello? We're here to make your MAISON experience special."}
+                'Questions, feedback or personal assistance? Our team is here to make your MAISON experience special.'}
             </p>
           </div>
         </div>
       </section>
 
-      {/* INTRO */}
-      <section className="px-6 py-20 text-center md:py-28">
-        <div className="contact-reveal mx-auto max-w-3xl">
-          <p className="mb-5 text-[10px] font-medium tracking-[0.4em] text-[#a37547]">
-            THE MAISON EXPERIENCE
-          </p>
-
-          <h2 className="font-serif text-4xl font-light leading-tight md:text-6xl">
-            Every conversation
-            <span className="block italic text-[#a37547]">
-              starts somewhere.
-            </span>
-          </h2>
-
-          <p className="mx-auto mt-7 max-w-xl text-sm leading-8 text-neutral-500">
-            Whether you need help with an order, have a question about our
-            collection or want to share your thoughts, send us a message.
-            We'd be happy to hear from you.
-          </p>
-        </div>
-      </section>
-
-      {/* CONTACT CONTENT */}
+      {/* CONTACT SECTION */}
       <section
         id="contact-form"
-        className="mx-auto grid max-w-[1350px] gap-12 px-6 pb-28 md:grid-cols-[0.8fr_1.2fr] md:gap-16 md:px-12"
+        className={`${containerClass} py-8 md:py-10`}
       >
-        {/* LEFT SIDE */}
-        <div className="contact-reveal">
-          <p className="mb-5 text-[10px] font-medium tracking-[0.4em] text-[#a37547]">
-            LET'S CONNECT
-          </p>
+        <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2 lg:gap-6">
 
-          <h2 className="font-serif text-4xl font-light leading-tight md:text-6xl">
-            We're always
-            <span className="block italic text-[#a37547]">
-              happy to help.
-            </span>
-          </h2>
+          {/* LEFT: CUSTOMER CARE */}
+          <div className="maison-contact-reveal flex min-w-0 flex-col rounded-[20px] border border-[#e4ddd3] bg-[#f7f3ed] p-5 shadow-[0_6px_24px_rgba(55,43,30,.04)] sm:p-6 lg:p-7">
 
-          <p className="mt-7 max-w-md text-sm leading-8 text-neutral-500">
-            Your experience matters to us. Reach out through the contact form
-            and our team will get back to you.
-          </p>
+            {/* Customer Care Badge */}
+            <div className="mb-4 inline-flex w-fit items-center gap-2 rounded-full border border-[#e4d7c7] bg-[#f0e7db] px-3 py-1.5 text-[#8d623b]">
+              <Headphones size={14} strokeWidth={1.6} />
 
-          <div className="mt-12 space-y-5">
-            <div className="contact-info-card flex items-start gap-5 border border-[#e7e1d8] bg-white p-6">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center bg-[#f3eee7] text-[#a37547]">
-                <Mail size={21} strokeWidth={1.4} />
-              </div>
-
-              <div>
-                <p className="text-[10px] font-semibold tracking-[0.2em]">
-                  EMAIL SUPPORT
-                </p>
-                <p className="mt-2 text-sm leading-6 text-neutral-500">
-                  Send us your questions using the contact form.
-                </p>
-              </div>
+              <span className="text-[10px] font-semibold tracking-[0.14em]">
+                CUSTOMER CARE
+              </span>
             </div>
 
-            <div className="contact-info-card flex items-start gap-5 border border-[#e7e1d8] bg-white p-6">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center bg-[#f3eee7] text-[#a37547]">
-                <MessageCircle size={21} strokeWidth={1.4} />
-              </div>
+            {/* Heading */}
+            <h2 className="maison-heading text-[30px] font-light leading-[1.15] sm:text-[36px] xl:text-[40px]">
+              Thoughtful service,
 
-              <div>
-                <p className="text-[10px] font-semibold tracking-[0.2em]">
-                  PERSONAL ASSISTANCE
-                </p>
-                <p className="mt-2 text-sm leading-6 text-neutral-500">
-                  Need help choosing something? We're happy to assist.
-                </p>
-              </div>
-            </div>
+              <span className="block italic text-[#a37547]">
+                personal attention.
+              </span>
+            </h2>
 
-            <div className="contact-info-card flex items-start gap-5 border border-[#e7e1d8] bg-white p-6">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center bg-[#f3eee7] text-[#a37547]">
-                <Sparkles size={21} strokeWidth={1.4} />
-              </div>
-
-              <div>
-                <p className="text-[10px] font-semibold tracking-[0.2em]">
-                  THE MAISON PROMISE
-                </p>
-                <p className="mt-2 text-sm leading-6 text-neutral-500">
-                  Thoughtful service, just like every detail of our collection.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-12 border-t border-[#ded9d0] pt-7">
-            <p className="font-serif text-3xl italic text-[#a37547]">MAISON</p>
-            <p className="mt-2 text-[9px] tracking-[0.3em] text-neutral-400">
-              PREMIUM COLLECTION
+            <p className="mt-3 text-[13px] leading-6 text-[#777067]">
+              Whether you have a question about our collection,
+              need assistance with an order, or simply want to
+              share feedback, we would love to hear from you.
             </p>
-          </div>
-        </div>
 
-        {/* CONTACT FORM */}
-        <div className="contact-reveal contact-delay-1">
-          <div className="border border-[#e8e2d9] bg-white p-6 shadow-[0_15px_55px_rgba(37,35,31,0.045)] md:p-11">
-            <div className="mb-9 flex items-start justify-between gap-4">
-              <div>
-                <p className="mb-3 text-[10px] font-medium tracking-[0.35em] text-[#a37547]">
-                  CONTACT FORM
-                </p>
+            {/* Support Cards */}
+            <div className="mt-5 space-y-2.5">
+              {supportCards.map(({ icon: Icon, title, description }) => (
+                <div
+                  key={title}
+                  className="maison-contact-card flex items-center gap-3 rounded-xl border border-[#e7e1d8] bg-white p-3.5 shadow-[0_2px_8px_rgba(37,35,31,.025)]"
+                >
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#e7d9c8] bg-[#f5efe7] text-[#a37547]">
+                    <Icon size={18} strokeWidth={1.5} />
+                  </div>
 
-                <h2 className="font-serif text-3xl font-light md:text-4xl">
-                  Send us a message
-                </h2>
+                  <div className="min-w-0">
+                    <h3 className="text-[13px] font-semibold text-[#29241f]">
+                      {title}
+                    </h3>
 
-                <p className="mt-3 text-xs leading-6 text-neutral-400">
-                  Fill in the details below and we'll be in touch.
-                </p>
-              </div>
-
-              <div className="hidden h-12 w-12 shrink-0 items-center justify-center bg-[#f3eee7] text-[#a37547] sm:flex">
-                <Send size={20} strokeWidth={1.3} />
-              </div>
+                    <p className="mt-0.5 text-[12px] leading-5 text-[#777067]">
+                      {description}
+                    </p>
+                  </div>
+                </div>
+              ))}
             </div>
 
-            <form onSubmit={submit} className="space-y-6">
-              <div className="grid gap-6 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="contact-name"
-                    className="mb-2 block text-[10px] font-semibold tracking-[0.16em] text-[#55514b]"
-                  >
-                    YOUR NAME <span className="text-[#a37547]">*</span>
-                  </label>
-
-                  <input
-                    id="contact-name"
-                    name="name"
-                    type="text"
-                    required
-                    autoComplete="name"
-                    maxLength={100}
-                    value={form.name}
-                    onChange={change}
-                    placeholder="Enter your name"
-                    className="contact-field w-full px-4 py-4 text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="contact-email"
-                    className="mb-2 block text-[10px] font-semibold tracking-[0.16em] text-[#55514b]"
-                  >
-                    EMAIL ADDRESS <span className="text-[#a37547]">*</span>
-                  </label>
-
-                  <input
-                    id="contact-email"
-                    name="email"
-                    type="email"
-                    required
-                    autoComplete="email"
-                    maxLength={150}
-                    value={form.email}
-                    onChange={change}
-                    placeholder="you@example.com"
-                    className="contact-field w-full px-4 py-4 text-sm"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="contact-subject"
-                  className="mb-2 block text-[10px] font-semibold tracking-[0.16em] text-[#55514b]"
-                >
-                  SUBJECT <span className="text-[#a37547]">*</span>
-                </label>
-
-                <input
-                  id="contact-subject"
-                  name="subject"
-                  type="text"
-                  required
-                  maxLength={150}
-                  value={form.subject}
-                  onChange={change}
-                  placeholder="What can we help you with?"
-                  className="contact-field w-full px-4 py-4 text-sm"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="contact-message"
-                  className="mb-2 block text-[10px] font-semibold tracking-[0.16em] text-[#55514b]"
-                >
-                  YOUR MESSAGE <span className="text-[#a37547]">*</span>
-                </label>
-
-                <textarea
-                  id="contact-message"
-                  name="message"
-                  required
-                  rows={6}
-                  maxLength={3000}
-                  value={form.message}
-                  onChange={change}
-                  placeholder="Tell us how we can help..."
-                  className="contact-field w-full resize-y px-4 py-4 text-sm leading-7"
-                />
-
-                <p className="mt-2 text-right text-[10px] text-neutral-400">
-                  {form.message.length}/3000 characters
-                </p>
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="contact-submit group flex w-full items-center justify-center gap-4 px-7 py-5 text-[10px] font-semibold tracking-[0.25em]"
+            {/* Order Assistance */}
+            <div className="mt-auto pt-5">
+              <Link
+                to="/my-orders"
+                className="group flex min-h-[44px] items-center justify-between gap-3 rounded-xl border border-[#dfd0be] bg-white px-4 py-2.5 text-[#765433] transition-all duration-300 hover:border-[#a37547] hover:bg-[#faf6ef]"
               >
-                {loading ? (
-                  <>
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                    SENDING YOUR MESSAGE...
-                  </>
-                ) : (
-                  <>
-                    SEND MESSAGE
-                    <ArrowRight
-                      size={16}
-                      className="transition-transform duration-300 group-hover:translate-x-1"
-                    />
-                  </>
-                )}
-              </button>
+                <span className="flex items-center gap-2.5 text-[13px] font-medium">
+                  <ShoppingBag size={17} strokeWidth={1.5} />
+                  View My Orders
+                </span>
 
-              <p className="text-center text-[10px] leading-6 text-neutral-400">
-                Thank you for reaching out to MAISON. We appreciate your
-                interest.
-              </p>
-            </form>
+                <ArrowUpRight
+                  size={16}
+                  className="transition-transform duration-300 group-hover:translate-x-1"
+                />
+              </Link>
+            </div>
+          </div>
+
+          {/* RIGHT: COMPACT CONTACT FORM */}
+          <div className="maison-contact-reveal maison-contact-delay flex min-w-0 flex-col">
+
+            <div className="relative flex flex-1 flex-col overflow-hidden rounded-[20px] border border-[#e4ddd3] bg-white shadow-[0_8px_30px_rgba(55,43,30,.05)]">
+
+              {/* Bronze Accent */}
+              <div className="h-[3px] shrink-0 bg-gradient-to-r from-transparent via-[#a37547] to-transparent" />
+
+              <div className="flex flex-1 flex-col p-5 sm:p-6 lg:p-7">
+
+                {/* Form Header */}
+                <div className="mb-4 flex items-center justify-between gap-3 border-b border-[#eee8df] pb-4">
+                  <div>
+                    <p className="mb-1.5 text-[10px] font-semibold tracking-[0.18em] text-[#a37547]">
+                      CONTACT FORM
+                    </p>
+
+                    <h2 className="maison-heading text-[28px] font-light leading-tight sm:text-[32px]">
+                      Send us a message
+                    </h2>
+
+                    <p className="mt-1.5 text-[12px] leading-5 text-[#827a70]">
+                      Complete the details below and our team
+                      will be in touch.
+                    </p>
+                  </div>
+
+                  <div className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#e7d9c8] bg-[#f5efe7] text-[#a37547] sm:flex">
+                    <Send size={18} strokeWidth={1.5} />
+                  </div>
+                </div>
+
+                {/* Contact Form */}
+                <form
+                  onSubmit={submit}
+                  className="flex flex-1 flex-col"
+                  aria-busy={loading}
+                >
+                  <div className="space-y-3.5">
+
+                    {/* Name and Email */}
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+
+                      <div className="min-w-0">
+                        <label
+                          htmlFor="contact-name"
+                          className={labelClass}
+                        >
+                          YOUR NAME <span className="text-[#a37547]">*</span>
+                        </label>
+
+                        <input
+                          id="contact-name"
+                          name="name"
+                          type="text"
+                          required
+                          autoComplete="name"
+                          maxLength={100}
+                          value={form.name}
+                          onChange={change}
+                          disabled={loading}
+                          placeholder="Enter your name"
+                          className={`${fieldClass} h-[42px] py-2`}
+                        />
+                      </div>
+
+                      <div className="min-w-0">
+                        <label
+                          htmlFor="contact-email"
+                          className={labelClass}
+                        >
+                          EMAIL ADDRESS <span className="text-[#a37547]">*</span>
+                        </label>
+
+                        <input
+                          id="contact-email"
+                          name="email"
+                          type="email"
+                          required
+                          autoComplete="email"
+                          maxLength={150}
+                          value={form.email}
+                          onChange={change}
+                          disabled={loading}
+                          placeholder="Enter your email"
+                          className={`${fieldClass} h-[42px] py-2`}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Subject */}
+                    <div>
+                      <label
+                        htmlFor="contact-subject"
+                        className={labelClass}
+                      >
+                        SUBJECT <span className="text-[#a37547]">*</span>
+                      </label>
+
+                      <input
+                        id="contact-subject"
+                        name="subject"
+                        type="text"
+                        required
+                        maxLength={150}
+                        value={form.subject}
+                        onChange={change}
+                        disabled={loading}
+                        placeholder="What can we help you with?"
+                        className={`${fieldClass} h-[42px] py-2`}
+                      />
+                    </div>
+
+                    {/* Compact Message Field */}
+                    <div>
+                      <label
+                        htmlFor="contact-message"
+                        className={labelClass}
+                      >
+                        YOUR MESSAGE <span className="text-[#a37547]">*</span>
+                      </label>
+
+                      <textarea
+                        id="contact-message"
+                        name="message"
+                        required
+                        rows={3}
+                        maxLength={3000}
+                        value={form.message}
+                        onChange={change}
+                        disabled={loading}
+                        placeholder="Tell us how we can help..."
+                        className={`${fieldClass} h-[80px] min-h-[80px] resize-y py-2.5 leading-5`}
+                      />
+
+                      <div className="mt-1 flex justify-end">
+                        <span className="text-[10px] tabular-nums text-[#928a80]">
+                          {form.message.length} / 3000
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Submit Area */}
+                  <div className="mt-auto pt-4">
+                    <button
+                      type="submit"
+                      disabled={loading || success}
+                      className={`
+                        maison-send-button
+                        ${success ? 'is-success' : ''}
+                        flex min-h-[44px] w-full
+                        items-center justify-center gap-2.5
+                        rounded-xl px-5 py-3
+                        text-[11px] font-semibold
+                        tracking-[0.16em]
+                      `}
+                    >
+                      {loading ? (
+                        <>
+                          <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                          SENDING MESSAGE...
+                        </>
+                      ) : success ? (
+                        <>
+                          <Check
+                            size={18}
+                            className="maison-success-icon"
+                          />
+                          MESSAGE SENT
+                        </>
+                      ) : (
+                        <>
+                          SEND MESSAGE
+                          <ArrowRight
+                            size={16}
+                            className="maison-button-arrow"
+                          />
+                        </>
+                      )}
+                    </button>
+
+                    <span
+                      role="status"
+                      aria-live="polite"
+                      className="sr-only"
+                    >
+                      {loading
+                        ? 'Sending your message.'
+                        : success
+                          ? 'Your message has been sent successfully.'
+                          : ''}
+                    </span>
+
+                    <p className="mt-2.5 text-center text-[11px] leading-5 text-[#928a80]">
+                      Thank you for reaching out to MAISON.
+                    </p>
+                  </div>
+                </form>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* BOTTOM CTA */}
-      <section className="relative overflow-hidden bg-[#eeeae3] px-6 py-24 text-center md:py-32">
-        <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full border border-[#a37547]/15" />
-        <div className="pointer-events-none absolute -bottom-32 -left-20 h-80 w-80 rounded-full border border-[#a37547]/15" />
+      {/* BOTTOM COLLECTION CTA */}
+      <section className={`${containerClass} pb-6 sm:pb-8`}>
+        <div className="relative overflow-hidden rounded-[20px] border border-[#e3d9cc] bg-[#eeeae3] px-6 py-9 text-center sm:py-10">
 
-        <div className="contact-reveal relative z-10 mx-auto max-w-3xl">
-          <p className="mb-6 text-[10px] font-semibold tracking-[0.45em] text-[#a37547]">
-            DISCOVER MAISON
-          </p>
+          <div className="pointer-events-none absolute -right-20 -top-28 h-56 w-56 rounded-full border border-[#a37547]/20" />
 
-          <h2 className="font-serif text-4xl font-light leading-tight text-[#25231f] md:text-6xl">
-            Find something
-            <span className="mt-2 block italic text-[#a37547]">
-              you'll love.
-            </span>
-          </h2>
+          <div className="pointer-events-none absolute -bottom-28 -left-20 h-56 w-56 rounded-full border border-[#a37547]/20" />
 
-          <p className="mx-auto mt-7 max-w-lg text-sm leading-8 text-[#77716a]">
-            Discover timeless essentials, thoughtful details and a
-            collection designed to become part of your everyday style.
-          </p>
+          <div className="maison-contact-reveal relative z-10 mx-auto max-w-2xl">
+            <p className="mb-2 text-[10px] font-semibold tracking-[0.24em] text-[#a37547]">
+              DISCOVER MAISON
+            </p>
 
-          <Link
-  to="/shop"
-  className="contact-bottom-button mt-10 inline-flex min-h-[54px] w-full max-w-[310px] items-center justify-center gap-4 rounded-sm !bg-black px-6 py-4 text-center text-[10px] font-semibold tracking-[0.18em] !text-white shadow-md transition-all duration-300 hover:!bg-[#a37547] sm:w-auto sm:min-w-[280px] sm:px-10"
->
-  <span className="!text-white">EXPLORE THE COLLECTION</span>
-  <ArrowUpRight
-    size={17}
-    strokeWidth={1.7}
-    className="shrink-0 !text-white"
-  />
-</Link>
-          <div className="mx-auto mt-12 h-px w-14 bg-[#a37547]/50" />
+            <h2 className="maison-heading text-[30px] font-light leading-tight sm:text-[38px]">
+              Find something{' '}
 
-          <p className="mt-7 font-serif text-2xl italic tracking-wide text-[#a37547]">
-            MAISON
-          </p>
+              <span className="italic text-[#a37547]">
+                you'll love.
+              </span>
+            </h2>
 
-          <p className="mt-2 text-[9px] tracking-[0.35em] text-[#928a80]">
-            PREMIUM COLLECTION
-          </p>
+            <p className="mx-auto mt-2.5 max-w-lg text-[13px] leading-6 text-[#777067]">
+              Explore thoughtful essentials and timeless designs
+              from the MAISON premium collection.
+            </p>
+
+            <Link
+              to="/shop"
+              className="maison-collection-link group mt-4 inline-flex min-h-[42px] items-center justify-center gap-2.5 rounded-lg px-5 py-2.5 text-[10px] font-semibold tracking-[0.16em]"
+            >
+              EXPLORE THE COLLECTION
+
+              <ArrowUpRight
+                size={15}
+                className="transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1"
+              />
+            </Link>
+          </div>
         </div>
       </section>
     </main>
