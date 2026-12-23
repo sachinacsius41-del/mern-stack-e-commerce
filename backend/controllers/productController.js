@@ -32,12 +32,171 @@ const getPagination = (page, limit) => {
   };
 };
 
-const createSlug = (name) => {
-  return generateSlug(name);
+const createSlug = (name) => generateSlug(name);
+
+const populateProduct = (query) =>
+  query.populate('category', 'name slug');
+
+// ============================================
+// VARIANT VALIDATION
+// ============================================
+
+const hasColorSizeVariant = (variant) =>
+  Boolean(
+    variant?.color?.trim() &&
+    variant?.size?.trim()
+  );
+
+const normalizeVariants = (variants, productPrice) => {
+  if (!Array.isArray(variants)) {
+    throw new ApiError(400, 'Variants must be an array.');
+  }
+
+  const combinations = new Set();
+
+  const normalizedVariants = variants.map((variant, index) => {
+    if (!variant || typeof variant !== 'object' || Array.isArray(variant)) {
+      throw new ApiError(400, `Invalid variant at row ${index + 1}.`);
+    }
+
+    const color = String(variant.color || '').trim();
+    const size = String(variant.size || '').trim();
+
+    // Preserve old generic variants.
+    if (!color && !size) {
+      return {
+        ...variant,
+        sku: String(variant.sku || '').trim().toUpperCase(),
+      };
+    }
+
+    if (!color || !size) {
+      throw new ApiError(
+        400,
+        `Both color and size are required for variant row ${index + 1}.`
+      );
+    }
+
+    const combination = `${color.toLowerCase()}::${size.toLowerCase()}`;
+
+    if (combinations.has(combination)) {
+      throw new ApiError(
+        400,
+        `Duplicate variant found: ${color} / ${size}.`
+      );
+    }
+
+    combinations.add(combination);
+
+    const price = variant.price == null || variant.price === ''
+      ? Number(productPrice)
+      : Number(variant.price);
+
+    const salePrice = variant.salePrice == null || variant.salePrice === ''
+      ? null
+      : Number(variant.salePrice);
+
+    const stock = variant.stock == null || variant.stock === ''
+      ? 0
+      : Number(variant.stock);
+
+    if (!Number.isFinite(price) || price < 0) {
+      throw new ApiError(
+        400,
+        `Invalid price for ${color} / ${size}.`
+      );
+    }
+
+    if (
+      salePrice !== null &&
+      (!Number.isFinite(salePrice) || salePrice < 0 || salePrice > price)
+    ) {
+      throw new ApiError(
+        400,
+        `Invalid sale price for ${color} / ${size}.`
+      );
+    }
+
+    if (!Number.isInteger(stock) || stock < 0) {
+      throw new ApiError(
+        400,
+        `Invalid stock quantity for ${color} / ${size}.`
+      );
+    }
+
+    const images = Array.isArray(variant.images)
+      ? variant.images
+      : [];
+
+    return {
+      ...(variant._id ? { _id: variant._id } : {}),
+      color,
+      colorCode: String(variant.colorCode || '').trim(),
+      size,
+      sku: String(variant.sku || '').trim().toUpperCase(),
+      price,
+      salePrice,
+      stock,
+      images: images.map((image) => ({
+        url: String(image?.url || '').trim(),
+        publicId: String(image?.publicId || ''),
+        alt: String(image?.alt || ''),
+      })).filter((image) => image.url),
+      name: variant.name,
+      value: variant.value,
+    };
+  });
+
+  return normalizedVariants;
 };
 
-const populateProduct = (query) => {
-  return query.populate('category', 'name slug');
+const synchronizeVariantStock = (productData) => {
+  if (!Array.isArray(productData.variants)) {
+    return;
+  }
+
+  const colorSizeVariants = productData.variants.filter(
+    hasColorSizeVariant
+  );
+
+  // New color-size products use the combined variant stock.
+  // Legacy generic variants retain their previous product stock.
+  if (colorSizeVariants.length > 0) {
+    productData.stock = colorSizeVariants.reduce(
+      (total, variant) => total + Number(variant.stock || 0),
+      0
+    );
+  }
+};
+
+const validateProductPricing = (data) => {
+  if (data.price !== undefined) {
+    const price = Number(data.price);
+
+    if (!Number.isFinite(price) || price < 0) {
+      throw new ApiError(400, 'Product price must be a valid non-negative number.');
+    }
+
+    data.price = price;
+  }
+
+  if (data.salePrice !== undefined) {
+    if (data.salePrice === '' || data.salePrice === null) {
+      data.salePrice = null;
+    } else {
+      const salePrice = Number(data.salePrice);
+
+      if (
+        !Number.isFinite(salePrice) ||
+        salePrice < 0 ||
+        (data.price !== undefined && salePrice > data.price)
+      ) {
+        throw new ApiError(400, 'Product sale price cannot exceed its regular price.');
+      }
+
+      data.salePrice = salePrice;
+    }
+  }
 };
 
 // ============================================
@@ -57,10 +216,7 @@ export const getProducts = asyncHandler(async (req, res) => {
     featured,
   } = req.query;
 
-  const { currentPage, perPage, skip } = getPagination(
-    page,
-    limit
-  );
+  const { currentPage, perPage, skip } = getPagination(page, limit);
 
   const filter = { ...activeFilter };
 
@@ -177,12 +333,8 @@ export const getProducts = asyncHandler(async (req, res) => {
 export const getProductById = asyncHandler(async (req, res) => {
   const identifier = req.params.id;
 
-  const conditions = [
-    { slug: identifier },
-  ];
+  const conditions = [{ slug: identifier }];
 
-  // Only search by _id when identifier is a valid ObjectId.
-  // This prevents Mongoose ObjectId casting issues for slugs.
   if (mongoose.isValidObjectId(identifier)) {
     conditions.push({ _id: identifier });
   }
@@ -198,7 +350,6 @@ export const getProductById = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Product not found');
   }
 
-  // Track product views.
   await Product.updateOne(
     { _id: product._id },
     { $inc: { viewCount: 1 } }
@@ -229,6 +380,12 @@ export const createProduct = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'Invalid product category');
   }
 
+  validateProductPricing(data);
+
+  if (data.price === undefined) {
+    throw new ApiError(400, 'Product price is required');
+  }
+
   const slug = data.slug?.trim()
     ? createSlug(data.slug)
     : createSlug(data.name);
@@ -246,7 +403,6 @@ export const createProduct = asyncHandler(async (req, res) => {
     createdBy: req.user?._id,
   };
 
-  // Keep status and isActive synchronized.
   const status = productData.status || 'active';
 
   if (!['active', 'draft', 'inactive'].includes(status)) {
@@ -255,6 +411,15 @@ export const createProduct = asyncHandler(async (req, res) => {
 
   productData.status = status;
   productData.isActive = status === 'active';
+
+  if (productData.variants !== undefined) {
+    productData.variants = normalizeVariants(
+      productData.variants,
+      productData.price
+    );
+
+    synchronizeVariantStock(productData);
+  }
 
   const product = await Product.create(productData);
 
@@ -287,7 +452,6 @@ export const updateProduct = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Product not found');
   }
 
-  // Generate slug when product name changes.
   if (data.name?.trim()) {
     data.name = data.name.trim();
 
@@ -296,7 +460,6 @@ export const updateProduct = asyncHandler(async (req, res) => {
     }
   }
 
-  // Ensure old products without a slug get one on update.
   if (!data.slug && !existingProduct.slug) {
     data.slug = createSlug(data.name || existingProduct.name);
   }
@@ -314,14 +477,26 @@ export const updateProduct = asyncHandler(async (req, res) => {
     }
   }
 
-  // Validate category when changed.
-  if (data.category) {
-    if (!mongoose.isValidObjectId(data.category)) {
-      throw new ApiError(400, 'Invalid product category');
-    }
+  if (data.category && !mongoose.isValidObjectId(data.category)) {
+    throw new ApiError(400, 'Invalid product category');
   }
 
-  // Keep status and isActive synchronized.
+  // Validate the final regular/sale price combination.
+  validateProductPricing(data);
+
+  const finalPrice = data.price !== undefined
+    ? data.price
+    : existingProduct.price;
+
+  if (data.variants !== undefined) {
+    data.variants = normalizeVariants(
+      data.variants,
+      finalPrice
+    );
+
+    synchronizeVariantStock(data);
+  }
+
   if (Object.prototype.hasOwnProperty.call(data, 'status')) {
     if (!['active', 'draft', 'inactive'].includes(data.status)) {
       throw new ApiError(400, 'Invalid product status');
@@ -332,14 +507,11 @@ export const updateProduct = asyncHandler(async (req, res) => {
     data.status = data.isActive ? 'active' : 'inactive';
   }
 
-  const updatedProduct = await Product.findByIdAndUpdate(
-    productId,
-    { $set: data },
-    {
-      returnDocument: 'after',
-      runValidators: true,
-    }
-  );
+  // Updating the document with save() ensures Mongoose validation
+  // runs on the complete product and its variant subdocuments.
+  existingProduct.set(data);
+
+  const updatedProduct = await existingProduct.save();
 
   const populatedProduct = await populateProduct(
     Product.findById(updatedProduct._id)
@@ -480,10 +652,7 @@ export const getAdminProducts = asyncHandler(async (req, res) => {
     category,
   } = req.query;
 
-  const { currentPage, perPage, skip } = getPagination(
-    page,
-    limit
-  );
+  const { currentPage, perPage, skip } = getPagination(page, limit);
 
   const filter = {};
 

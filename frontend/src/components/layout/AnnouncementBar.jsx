@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import api from '../../store/api/apiSlice';
@@ -34,17 +33,41 @@ function AnnouncementBar() {
   if (!announcement || !visible) return null;
 
   return (
-    <div className="relative flex min-h-9 items-center justify-center bg-neutral-950 px-10 py-2 text-center text-[9px] tracking-[0.16em] text-white sm:text-[10px]">
-      <p>{announcement}</p>
+    <div className="maison-announcement relative z-[60] flex min-h-[36px] items-center overflow-hidden">
 
+      {/* TOP BRONZE LINE */}
+      <div className="maison-announcement-line maison-announcement-top" />
+
+      {/* RUNNING TEXT */}
+      <div className="maison-announcement-track-wrapper flex min-w-0 flex-1 items-center overflow-hidden">
+        <div className="maison-announcement-track">
+          <div className="maison-announcement-content">
+            <span>{announcement}</span>
+            <span className="maison-announcement-separator">✦</span>
+          </div>
+
+          <div
+            className="maison-announcement-content"
+            aria-hidden="true"
+          >
+            <span>{announcement}</span>
+            <span className="maison-announcement-separator">✦</span>
+          </div>
+        </div>
+      </div>
+
+      {/* CLOSE BUTTON */}
       <button
         type="button"
         onClick={() => setVisible(false)}
         aria-label="Close announcement"
-        className="absolute right-4 top-1/2 -translate-y-1/2 text-white/70 transition hover:text-white"
+        className="maison-announcement-close absolute right-3 top-1/2 z-10 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-white/60 transition-all duration-300 hover:bg-[#a37547]/20 hover:text-white"
       >
-        <X size={14} />
+        <X size={13} strokeWidth={1.7} />
       </button>
+
+      {/* BOTTOM BRONZE LINE */}
+      <div className="maison-announcement-line maison-announcement-bottom" />
     </div>
   );
 }

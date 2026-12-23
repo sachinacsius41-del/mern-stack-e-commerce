@@ -5,6 +5,7 @@ const imageSchema = new mongoose.Schema({
   url: {
     type: String,
     required: true,
+    trim: true,
   },
   publicId: {
     type: String,
@@ -16,17 +17,55 @@ const imageSchema = new mongoose.Schema({
   },
 }, { _id: false });
 
+// New color + size variant schema
 const variantSchema = new mongoose.Schema({
-  name: String,
-  value: String,
-  sku: String,
-  price: Number,
+  color: {
+    type: String,
+    trim: true,
+    default: '',
+  },
+  colorCode: {
+    type: String,
+    trim: true,
+    default: '',
+  },
+  size: {
+    type: String,
+    trim: true,
+    default: '',
+  },
+  sku: {
+    type: String,
+    trim: true,
+    uppercase: true,
+    default: '',
+  },
+  price: {
+    type: Number,
+    min: 0,
+    default: null,
+  },
+  salePrice: {
+    type: Number,
+    min: 0,
+    default: null,
+  },
   stock: {
     type: Number,
+    min: 0,
     default: 0,
   },
-}, { _id: false });
+  images: {
+    type: [imageSchema],
+    default: [],
+  },
 
+  // Legacy generic variant compatibility
+  name: String,
+  value: String,
+}, { _id: true });
+
+// Product schema
 const productSchema = new mongoose.Schema({
   name: {
     type: String,
@@ -44,6 +83,8 @@ const productSchema = new mongoose.Schema({
     type: String,
     unique: true,
     sparse: true,
+    uppercase: true,
+    trim: true,
   },
   description: {
     type: String,
@@ -82,10 +123,13 @@ const productSchema = new mongoose.Schema({
     type: [imageSchema],
     default: [],
   },
+
+  // Supports color-size combinations
   variants: {
     type: [variantSchema],
     default: [],
   },
+
   tags: {
     type: [String],
     default: [],
@@ -129,11 +173,18 @@ const productSchema = new mongoose.Schema({
   timestamps: true,
 });
 
-productSchema.index({ name: 'text', description: 'text', tags: 'text' });
+// Indexes
+productSchema.index({
+  name: 'text',
+  description: 'text',
+  tags: 'text',
+});
+
 productSchema.index({ category: 1, isActive: 1 });
 productSchema.index({ price: 1 });
 productSchema.index({ createdAt: -1 });
 productSchema.index({ searchCount: -1 });
+productSchema.index({ 'variants.sku': 1 });
 
 const Product = mongoose.model('Product', productSchema);
 

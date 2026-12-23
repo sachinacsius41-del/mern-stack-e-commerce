@@ -1,15 +1,22 @@
-
 import dotenv from 'dotenv';
-import path from 'path';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 dotenv.config({
-  path: path.resolve(process.cwd(), 'backend/.env'),
+  path: path.resolve(__dirname, '../.env'),
 });
-import mongoose from 'mongoose';
 
+import mongoose from 'mongoose';
 import connectDB from '../config/db.js';
 import Product from '../models/Product.js';
 import Category from '../models/Category.js';
+
+// ==========================================
+// CATEGORIES
+// ==========================================
 
 const categories = [
   {
@@ -37,6 +44,11 @@ const categories = [
     sortOrder: 4,
   },
 ];
+
+// ==========================================
+// PRODUCT DATA
+// Original 30 products preserved.
+// ==========================================
 
 const products = [
   // MEN'S CLOTHING (8)
@@ -449,15 +461,175 @@ const products = [
   },
 ];
 
+// ==========================================
+// VARIANT CONFIGURATION
+// ==========================================
+
+const variantOptions = {
+  'mens-clothing': {
+    colors: [
+      { name: 'Black', code: '#171717' },
+      { name: 'White', code: '#FFFFFF' },
+    ],
+    sizes: ['S', 'M', 'L', 'XL'],
+  },
+
+  'womens-clothing': {
+    colors: [
+      { name: 'Black', code: '#171717' },
+      { name: 'Beige', code: '#D8C3A5' },
+    ],
+    sizes: ['S', 'M', 'L', 'XL'],
+  },
+
+  accessories: {
+    colors: [
+      { name: 'Black', code: '#171717' },
+      { name: 'Brown', code: '#795548' },
+    ],
+    sizes: ['One Size'],
+  },
+
+  footwear: {
+    colors: [
+      { name: 'White', code: '#FFFFFF' },
+      { name: 'Black', code: '#171717' },
+    ],
+    sizes: ['UK 6', 'UK 7', 'UK 8', 'UK 9', 'UK 10'],
+  },
+};
+
+// Additional demo gallery images.
+// Replace these with actual color-specific product photos.
+
+const extraImages = {
+  'mens-clothing': [
+    'https://images.unsplash.com/photo-1523381210434-271e8be1f52b?auto=format&fit=crop&w=1000&q=85',
+    'https://images.unsplash.com/photo-1503341504253-dff4815485f1?auto=format&fit=crop&w=1000&q=85',
+    'https://images.unsplash.com/photo-1603252109303-2751441dd157?auto=format&fit=crop&w=1000&q=85',
+  ],
+
+  'womens-clothing': [
+    'https://images.unsplash.com/photo-1496747611176-843222e1e57c?auto=format&fit=crop&w=1000&q=85',
+    'https://images.unsplash.com/photo-1539008835657-9e8e9680c956?auto=format&fit=crop&w=1000&q=85',
+    'https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?auto=format&fit=crop&w=1000&q=85',
+  ],
+
+  accessories: [
+    'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=1000&q=85',
+    'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=1000&q=85',
+    'https://images.unsplash.com/photo-1627123424574-724758594e93?auto=format&fit=crop&w=1000&q=85',
+  ],
+
+  footwear: [
+    'https://images.unsplash.com/photo-1525966222134-fcfa99b8ae77?auto=format&fit=crop&w=1000&q=85',
+    'https://images.unsplash.com/photo-1552346154-21d32810aba3?auto=format&fit=crop&w=1000&q=85',
+    'https://images.unsplash.com/photo-1533867617858-e7b97e060509?auto=format&fit=crop&w=1000&q=85',
+  ],
+};
+
+// ==========================================
+// HELPERS
+// ==========================================
+
+function createImages(item, color, colorIndex) {
+  const gallery = [
+    item.image,
+    ...extraImages[item.categorySlug],
+  ];
+
+  // Rotate additional demo images for different colors.
+  const selectedImages = [
+    gallery[0],
+    gallery[1 + colorIndex],
+    gallery[2 + colorIndex],
+  ];
+
+  return [...new Set(selectedImages)].map((url, index) => ({
+    url,
+    publicId: '',
+    alt: `${item.name} - ${color.name} - Image ${index + 1}`,
+  }));
+}
+
+function distributeStock(totalStock, variantCount) {
+  const baseStock = Math.floor(totalStock / variantCount);
+  const remainder = totalStock % variantCount;
+
+  return Array.from(
+    { length: variantCount },
+    (_, index) => baseStock + (index < remainder ? 1 : 0)
+  );
+}
+
+function generateVariants(item) {
+  const config = variantOptions[item.categorySlug];
+
+  if (!config) {
+    throw new Error(`Variant configuration missing: ${item.categorySlug}`);
+  }
+
+  const combinations = [];
+
+  config.colors.forEach((color, colorIndex) => {
+    const images = createImages(item, color, colorIndex);
+
+    config.sizes.forEach((size) => {
+      combinations.push({
+        color,
+        size,
+        images,
+      });
+    });
+  });
+
+  const stockDistribution = distributeStock(
+    item.stock,
+    combinations.length
+  );
+
+  return combinations.map((combination, index) => {
+    const colorCode = combination.color.name
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '');
+
+    const sizeCode = combination.size
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '');
+
+    return {
+      color: combination.color.name,
+      colorCode: combination.color.code,
+      size: combination.size,
+
+      sku: `${item.sku}-${colorCode}-${sizeCode}`,
+
+      price: item.price,
+      salePrice: item.salePrice,
+
+      stock: stockDistribution[index],
+
+      images: combination.images,
+    };
+  });
+}
+
+// ==========================================
+// MAIN SEED FUNCTION
+// ==========================================
+
 async function seedProducts() {
   try {
     await connectDB();
 
+    console.log('\nStarting MAISON product seeding...\n');
+
+    // Create categories if they don't exist.
     const categoryMap = {};
 
     for (const categoryData of categories) {
       const category = await Category.findOneAndUpdate(
-        { name: categoryData.name },
+        { slug: categoryData.slug },
         {
           $setOnInsert: {
             ...categoryData,
@@ -472,24 +644,40 @@ async function seedProducts() {
       );
 
       categoryMap[categoryData.slug] = category._id;
+
       console.log(`Category ready: ${category.name}`);
     }
 
     let inserted = 0;
     let alreadyExists = 0;
+    let variantsAdded = 0;
+    let imagesAdded = 0;
 
     for (const item of products) {
+      const categoryId = categoryMap[item.categorySlug];
+
+      if (!categoryId) {
+        throw new Error(`Category missing for ${item.name}`);
+      }
+
+      const generatedVariants = generateVariants(item);
+
       const productData = {
         name: item.name,
         slug: item.slug,
         sku: item.sku,
+
         description: item.description,
-        shortDescription: item.shortDescription,
-        category: categoryMap[item.categorySlug],
+        shortDescription: item.shortDescription || '',
+
+        category: categoryId,
         brand: 'MAISON',
+
         price: item.price,
         salePrice: item.salePrice,
+
         stock: item.stock,
+
         images: [
           {
             url: item.image,
@@ -497,38 +685,104 @@ async function seedProducts() {
             alt: item.name,
           },
         ],
-        tags: item.tags,
+
+        variants: generatedVariants,
+
+        tags: item.tags || [],
+
         isFeatured: item.isFeatured || false,
         isActive: true,
         status: 'active',
       };
 
-      const result = await Product.updateOne(
-        { sku: item.sku },
-        { $setOnInsert: productData },
-        { upsert: true, runValidators: true }
-      );
+      // Find existing product using its unique SKU.
+      let existingProduct = await Product.findOne({
+        sku: item.sku,
+      });
 
-      if (result.upsertedCount > 0) {
+      // New product.
+      if (!existingProduct) {
+        await Product.create(productData);
+
         inserted++;
+
         console.log(`Added: ${item.name}`);
+        console.log(`  Variants: ${generatedVariants.length}`);
+
+        continue;
+      }
+
+      alreadyExists++;
+
+      let changed = false;
+
+      // Add variants only when existing product has none.
+      if (
+        !Array.isArray(existingProduct.variants) ||
+        existingProduct.variants.length === 0
+      ) {
+        existingProduct.variants = generatedVariants;
+
+        // Preserve existing product stock.
+        // Variant stock distribution equals this value.
+        existingProduct.stock = item.stock;
+
+        variantsAdded += generatedVariants.length;
+
+        changed = true;
+
+        console.log(`Variants added: ${item.name}`);
       } else {
-        alreadyExists++;
-        console.log(`Already exists: ${item.name}`);
+        // Add images only to existing variants with empty galleries.
+        for (const existingVariant of existingProduct.variants) {
+          const matchingVariant = generatedVariants.find(
+            (variant) =>
+              variant.color?.toLowerCase() ===
+                existingVariant.color?.toLowerCase() &&
+              variant.size?.toLowerCase() ===
+                existingVariant.size?.toLowerCase()
+          );
+
+          if (!matchingVariant) {
+            continue;
+          }
+
+          if (
+            !Array.isArray(existingVariant.images) ||
+            existingVariant.images.length === 0
+          ) {
+            existingVariant.images = matchingVariant.images;
+
+            imagesAdded += matchingVariant.images.length;
+
+            changed = true;
+          }
+        }
+      }
+
+      if (changed) {
+        await existingProduct.save();
+      } else {
+        console.log(`Already configured: ${item.name}`);
       }
     }
 
     console.log('\n========== MAISON SEED SUMMARY ==========');
+    console.log(`Products in seed: ${products.length}`);
     console.log(`New products added: ${inserted}`);
     console.log(`Already existing: ${alreadyExists}`);
-    console.log(`Total products in seed: ${products.length}`);
-    console.log('========================================');
+    console.log(`Variants added: ${variantsAdded}`);
+    console.log(`Variant images added: ${imagesAdded}`);
+    console.log('========================================\n');
 
   } catch (error) {
-    console.error('Seed failed:', error.message);
+    console.error('\nSeed failed:', error);
+
     process.exitCode = 1;
   } finally {
-    await mongoose.disconnect();
+    if (mongoose.connection.readyState !== 0) {
+      await mongoose.disconnect();
+    }
   }
 }
 

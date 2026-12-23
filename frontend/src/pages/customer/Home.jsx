@@ -667,192 +667,229 @@ function Home() {
         }
       `}</style>
 
-      {/* ==========================================
-          PREMIUM HOME HERO SLIDER
-          Admin banners replace default slides.
-      ========================================== */}
 
-      <section className="relative isolate flex h-[90vh] min-h-[90vh] items-center overflow-hidden bg-[#29231e]">
+{/* ==========================================
+    MAISON — PREMIUM CINEMATIC HERO SLIDER
+========================================== */}
 
-        {/* Background slides */}
-        {heroSlides.map((slide, index) => (
-          <div
-            key={slide.id || slide.image}
-            className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${
-              activeSlide === index
-                ? 'z-0 opacity-100'
-                : 'z-0 opacity-0'
-            }`}
-            aria-hidden={activeSlide !== index}
-          >
-            {slide.mobileImage ? (
-              <picture>
-                <source
-                  media="(max-width: 767px)"
-                  srcSet={slide.mobileImage}
-                />
+<section className="maison-premium-hero relative isolate flex min-h-[680px] h-[90svh] max-h-[1000px] items-center overflow-hidden bg-[#191816]">
 
-                <img
-                  src={slide.image}
-                  alt={slide.title || 'MAISON premium collection'}
-                  fetchPriority={index === 0 ? 'high' : 'auto'}
-                  className={`h-full w-full object-cover object-[58%_center] ${
-                    activeSlide === index
-                      ? 'maison-hero-image'
-                      : ''
-                  }`}
-                />
-              </picture>
-            ) : (
-              <img
-                src={slide.image}
-                alt={slide.title || 'MAISON premium collection'}
-                fetchPriority={index === 0 ? 'high' : 'auto'}
-                className={`h-full w-full object-cover object-[58%_center] ${
-                  activeSlide === index
-                    ? 'maison-hero-image'
-                    : ''
-                }`}
-              />
-            )}
-          </div>
-        ))}
-
-        {/* Image overlays */}
-        <div className="absolute inset-0 z-[1] bg-gradient-to-r from-[#17130f]/85 via-[#17130f]/55 to-[#17130f]/10" />
-
-        <div className="absolute inset-0 z-[1] bg-gradient-to-t from-[#17130f]/55 via-transparent to-[#17130f]/15" />
-
-        {/* Decorative border */}
-        <div className="pointer-events-none absolute inset-5 z-[2] border border-white/15 sm:inset-7 lg:inset-9" />
-
-        {/* Hero content */}
-        <div className="relative z-10 mx-auto w-full max-w-[1500px] px-7 py-28 sm:px-12 lg:px-20">
-          <div
-            key={activeSlide}
-            className="maison-hero-content max-w-[780px] text-white"
-          >
-            <div className="maison-hero-eyebrow mb-7 flex items-center gap-4">
-              <span className="maison-gold-line h-px w-12 bg-[#d2b28e]" />
-
-              <p className="text-[9px] font-semibold tracking-[0.42em] text-[#ead7c0] sm:text-[11px]">
-                {currentSlide.eyebrow}
-              </p>
-            </div>
-
-            <h1 className="maison-hero-title font-serif text-[clamp(3.4rem,8vw,7.5rem)] font-normal leading-[0.98] tracking-[-0.045em]">
-              {currentSlide.title}
-
-              {currentSlide.highlight && (
-                <>
-                  <br />
-                  <span className="italic text-[#d2b28e]">
-                    {currentSlide.highlight}
-                  </span>
-                </>
-              )}
-            </h1>
-
-            {currentSlide.description && (
-              <p className="maison-hero-description mt-8 max-w-[470px] text-sm leading-8 text-white/80 sm:text-base">
-                {currentSlide.description}
-              </p>
-            )}
-
-            {/* Keep original CTA buttons for default slides only */}
-            {!currentSlide.isAdminBanner && (
-              <div className="maison-hero-actions mt-10 flex flex-wrap items-center gap-4">
-                <Link
-                  to="/shop"
-                  className="group inline-flex min-h-[54px] items-center justify-center gap-5 rounded-sm !bg-[#b18455] px-8 py-4 text-[10px] font-bold tracking-[0.19em] !text-white shadow-[0_12px_35px_rgba(0,0,0,0.2)] transition-all duration-500 hover:-translate-y-1 hover:!bg-[#f8f6f1] hover:!text-[#29231e]"
-                >
-                  {currentSlide.primary}
-
-                  <ArrowRight
-                    size={16}
-                    className="transition-transform duration-300 group-hover:translate-x-1"
-                  />
-                </Link>
-
-                <Link
-                  to="/about"
-                  className="group inline-flex min-h-[54px] items-center justify-center gap-3 border border-white/55 bg-white/[0.04] px-8 py-4 text-[10px] font-bold tracking-[0.19em] text-white backdrop-blur-sm transition-all duration-500 hover:border-white hover:!bg-white hover:!text-[#29231e]"
-                >
-                  {currentSlide.secondary}
-
-                  <ArrowUpRight
-                    size={15}
-                    className="transition-transform duration-300 group-hover:-translate-y-1 group-hover:translate-x-1"
-                  />
-                </Link>
-              </div>
-            )}
-
-            <div className="mt-16 flex items-center gap-4 text-[9px] font-medium tracking-[0.32em] text-white/65">
-              <span className="h-px w-12 bg-[#d2b28e]" />
-              SIMPLE. REFINED. TIMELESS.
-            </div>
-          </div>
-        </div>
-
-        {/* Previous / Next buttons */}
-        {heroSlides.length > 1 && (
-          <div className="absolute bottom-9 right-7 z-20 flex items-center gap-3 sm:bottom-12 sm:right-14">
-            <button
-              type="button"
-              onClick={previousSlide}
-              aria-label="Previous slide"
-              className="flex h-11 w-11 items-center justify-center border border-white/40 !bg-white/10 !text-white backdrop-blur-sm transition-all duration-300 hover:!border-[#d2b28e] hover:!bg-[#b18455] hover:!text-white"
-            >
-              <ChevronLeft size={20} />
-            </button>
-
-            <button
-              type="button"
-              onClick={nextSlide}
-              aria-label="Next slide"
-              className="flex h-11 w-11 items-center justify-center border border-white/40 !bg-white/10 !text-white backdrop-blur-sm transition-all duration-300 hover:!border-[#d2b28e] hover:!bg-[#b18455] hover:!text-white"
-            >
-              <ChevronRight size={20} />
-            </button>
-          </div>
-        )}
-
-        {/* Slide indicators */}
-        {heroSlides.length > 1 && (
-          <div className="absolute bottom-12 left-7 z-20 flex items-center gap-3 sm:left-14">
-            {heroSlides.map((slide, index) => (
-              <button
-                key={slide.id || slide.image}
-                type="button"
-                onClick={() => setActiveSlide(index)}
-                aria-label={`Go to slide ${index + 1}`}
-                aria-current={
-                  activeSlide === index ? 'true' : undefined
-                }
-                className={`h-[3px] rounded-full transition-all duration-500 ${
-                  activeSlide === index
-                    ? 'w-10 !bg-[#d2b28e]'
-                    : 'w-5 !bg-white/50 hover:!bg-white'
-                }`}
-              />
-            ))}
-
-            <span className="ml-2 text-[10px] tracking-[0.2em] text-white/75">
-              0{activeSlide + 1} / 0{heroSlides.length}
-            </span>
-          </div>
-        )}
-
-        {/* Scroll indicator */}
-        <div className="absolute bottom-28 right-14 z-10 hidden items-center gap-3 text-[9px] font-semibold tracking-[0.25em] text-white/75 lg:flex">
-          SCROLL TO DISCOVER
-          <MoveDown
-            size={15}
-            className="animate-bounce text-[#d2b28e]"
+  {/* Background slides */}
+  {heroSlides.map((slide, index) => (
+    <div
+      key={slide.id || slide.image}
+      className={`absolute inset-0 transition-opacity duration-[1400ms] ease-in-out ${
+        activeSlide === index
+          ? 'z-0 opacity-100'
+          : 'z-0 opacity-0'
+      }`}
+      aria-hidden={activeSlide !== index}
+    >
+      {slide.mobileImage ? (
+        <picture>
+          <source
+            media="(max-width: 767px)"
+            srcSet={slide.mobileImage}
           />
+          <img
+            src={slide.image}
+            alt={slide.title || 'MAISON premium collection'}
+            fetchPriority={index === 0 ? 'high' : 'auto'}
+            className={`maison-hero-background h-full w-full object-cover object-[58%_center] ${
+              activeSlide === index ? 'maison-hero-image-active' : ''
+            }`}
+          />
+        </picture>
+      ) : (
+        <img
+          src={slide.image}
+          alt={slide.title || 'MAISON premium collection'}
+          fetchPriority={index === 0 ? 'high' : 'auto'}
+          className={`maison-hero-background h-full w-full object-cover object-[58%_center] ${
+            activeSlide === index ? 'maison-hero-image-active' : ''
+          }`}
+        />
+      )}
+    </div>
+  ))}
+
+  {/* Cinematic overlays */}
+  <div className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-r from-[#15120f]/85 via-[#191510]/55 to-transparent" />
+
+  <div className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-t from-[#15120f]/65 via-transparent to-[#15120f]/20" />
+
+  <div className="pointer-events-none absolute inset-0 z-[1] bg-[#191816]/[0.08]" />
+
+  {/* Decorative frame */}
+  <div className="pointer-events-none absolute inset-4 z-[2] border border-white/20 sm:inset-7 lg:inset-9">
+    <span className="absolute -left-px -top-px h-12 w-12 border-l border-t border-[#c9a77e]" />
+    <span className="absolute -bottom-px -right-px h-12 w-12 border-b border-r border-[#c9a77e]" />
+  </div>
+
+  {/* Vertical side label */}
+  <div className="pointer-events-none absolute right-10 top-1/2 z-[3] hidden -translate-y-1/2 rotate-90 text-[9px] font-medium tracking-[0.45em] text-white/45 xl:block">
+    MAISON — PREMIUM COLLECTION
+  </div>
+
+  {/* Hero content */}
+  <div className="relative z-10 mx-auto w-full max-w-[1600px] px-8 py-28 sm:px-14 lg:px-24">
+
+    <div
+      key={activeSlide}
+      className="maison-hero-content max-w-[820px] text-white"
+    >
+
+      {/* Eyebrow */}
+      <div className="maison-hero-eyebrow mb-7 flex items-center gap-4">
+        <span className="h-px w-10 bg-[#c9a77e] sm:w-14" />
+
+        <p className="text-[9px] font-semibold tracking-[0.42em] text-[#e5c9a8] sm:text-[11px]">
+          {currentSlide.eyebrow}
+        </p>
+      </div>
+
+      {/* Heading */}
+      <h1 className="maison-hero-title font-serif text-[clamp(3.4rem,8vw,8rem)] font-normal leading-[0.96] tracking-[-0.045em]">
+        {currentSlide.title}
+
+        {currentSlide.highlight && (
+          <>
+            <br />
+            <span className="maison-hero-highlight block italic text-[#d2b28e]">
+              {currentSlide.highlight}
+            </span>
+          </>
+        )}
+      </h1>
+
+      {/* Description */}
+      {currentSlide.description && (
+        <p className="maison-hero-description mt-8 max-w-[460px] text-[13px] leading-8 text-white/75 sm:text-[15px]">
+          {currentSlide.description}
+        </p>
+      )}
+
+      {/* CTA buttons */}
+      {!currentSlide.isAdminBanner && (
+        <div className="maison-hero-actions mt-10 flex flex-wrap items-center gap-4">
+
+          <Link
+            to="/shop"
+            className="group inline-flex min-h-[54px] items-center justify-center gap-5 rounded-sm !bg-[#a37547] px-8 py-4 text-[10px] font-bold tracking-[0.19em] !text-white shadow-[0_12px_35px_rgba(0,0,0,0.2)] transition-all duration-500 hover:-translate-y-1 hover:!bg-[#f7f5f1] hover:!text-[#191816]"
+          >
+            {currentSlide.primary}
+
+            <ArrowRight
+              size={16}
+              className="transition-transform duration-300 group-hover:translate-x-1"
+            />
+          </Link>
+
+          <Link
+            to="/about"
+            className="group inline-flex min-h-[54px] items-center justify-center gap-3 rounded-sm border border-white/45 bg-white/[0.05] px-8 py-4 text-[10px] font-bold tracking-[0.19em] text-white backdrop-blur-md transition-all duration-500 hover:-translate-y-1 hover:border-white hover:!bg-white hover:!text-[#191816]"
+          >
+            {currentSlide.secondary}
+
+            <ArrowUpRight
+              size={15}
+              className="transition-transform duration-300 group-hover:-translate-y-1 group-hover:translate-x-1"
+            />
+          </Link>
+
         </div>
-      </section>
+      )}
+
+      {/* Bottom signature */}
+      <div className="maison-hero-signature mt-14 flex items-center gap-4 text-[9px] font-medium tracking-[0.32em] text-white/65 sm:mt-16">
+        <span className="h-px w-10 bg-[#c9a77e]" />
+        SIMPLE. REFINED. TIMELESS.
+      </div>
+
+    </div>
+  </div>
+
+  {/* Slider controls */}
+  {heroSlides.length > 1 && (
+    <div className="absolute bottom-8 right-8 z-20 flex items-center gap-3 sm:bottom-12 sm:right-14">
+
+      <button
+        type="button"
+        onClick={previousSlide}
+        aria-label="Previous slide"
+        className="group flex h-11 w-11 items-center justify-center rounded-full border border-white/35 bg-white/[0.07] text-white backdrop-blur-md transition-all duration-300 hover:border-[#c9a77e] hover:bg-[#a37547] hover:text-white"
+      >
+        <ChevronLeft
+          size={19}
+          className="transition-transform duration-300 group-hover:-translate-x-0.5"
+        />
+      </button>
+
+      <button
+        type="button"
+        onClick={nextSlide}
+        aria-label="Next slide"
+        className="group flex h-11 w-11 items-center justify-center rounded-full border border-white/35 bg-white/[0.07] text-white backdrop-blur-md transition-all duration-300 hover:border-[#c9a77e] hover:bg-[#a37547] hover:text-white"
+      >
+        <ChevronRight
+          size={19}
+          className="transition-transform duration-300 group-hover:translate-x-0.5"
+        />
+      </button>
+
+    </div>
+  )}
+
+  {/* Slide indicators */}
+  {heroSlides.length > 1 && (
+    <div className="absolute bottom-12 left-8 z-20 flex items-center gap-3 sm:left-14">
+
+      {heroSlides.map((slide, index) => (
+        <button
+          key={slide.id || slide.image}
+          type="button"
+          onClick={() => setActiveSlide(index)}
+          aria-label={`Go to slide ${index + 1}`}
+          aria-current={activeSlide === index ? 'true' : undefined}
+          className={`relative h-[3px] overflow-hidden rounded-full transition-all duration-500 ${
+            activeSlide === index
+              ? 'w-12 bg-[#d2b28e]'
+              : 'w-5 bg-white/35 hover:bg-white/75'
+          }`}
+        >
+          {activeSlide === index && (
+            <span className="maison-indicator-progress absolute inset-y-0 left-0 bg-white/70" />
+          )}
+        </button>
+      ))}
+
+      <span className="ml-2 text-[10px] font-medium tracking-[0.2em] text-white/75">
+        {String(activeSlide + 1).padStart(2, '0')}
+        <span className="mx-1.5 text-white/35">/</span>
+        {String(heroSlides.length).padStart(2, '0')}
+      </span>
+    </div>
+  )}
+
+  {/* Scroll indicator */}
+  <div className="absolute bottom-28 right-14 z-10 hidden items-center gap-3 text-[9px] font-semibold tracking-[0.25em] text-white/65 lg:flex">
+    SCROLL TO DISCOVER
+    <MoveDown
+      size={15}
+      className="animate-bounce text-[#c9a77e]"
+    />
+  </div>
+
+  {/* Bottom bronze line */}
+  <div className="absolute bottom-0 left-0 z-20 h-[2px] w-full bg-white/10">
+    <div
+      key={activeSlide}
+      className="maison-hero-bottom-progress h-full bg-[#a37547]"
+    />
+  </div>
+
+</section>
+
 
       {/* ==========================================
           BENEFITS
@@ -1146,51 +1183,51 @@ function Home() {
       </section>
 
       {/* ==========================================
-          FINAL CTA
-      ========================================== */}
+    FINAL CTA
+========================================== */}
 
-      <section className="relative overflow-hidden bg-[#29241f] px-5 py-24 text-center text-white sm:px-8 sm:py-32">
-        <div className="pointer-events-none absolute -left-32 -top-40 h-96 w-96 rounded-full border border-white/10" />
+<section className="relative overflow-hidden bg-[#f7f5f1] px-5 py-24 text-center text-[#191816] sm:px-8 sm:py-32">
+  <div className="pointer-events-none absolute -left-32 -top-40 h-96 w-96 rounded-full border border-[#a37547]/15" />
 
-        <div className="pointer-events-none absolute -bottom-48 -right-32 h-[500px] w-[500px] rounded-full border border-white/10" />
+  <div className="pointer-events-none absolute -bottom-48 -right-32 h-[500px] w-[500px] rounded-full border border-[#a37547]/15" />
 
-        <div data-reveal className="relative z-10 mx-auto max-w-3xl">
-          <Sparkles
-            size={27}
-            strokeWidth={1.2}
-            className="mx-auto mb-7 text-[#c49a6c]"
-          />
+  <div data-reveal className="relative z-10 mx-auto max-w-3xl">
+    <Sparkles
+      size={27}
+      strokeWidth={1.2}
+      className="mx-auto mb-7 text-[#a37547]"
+    />
 
-          <p className="mb-5 text-[10px] font-semibold tracking-[0.4em] text-[#c9a77e]">
-            YOUR STYLE, YOUR MAISON
-          </p>
+    <p className="mb-5 text-[10px] font-semibold tracking-[0.4em] text-[#a37547]">
+      YOUR STYLE, YOUR MAISON
+    </p>
 
-          <h2 className="font-serif text-4xl font-normal leading-tight sm:text-6xl">
-            Find your everyday
+    <h2 className="font-serif text-4xl font-normal leading-tight text-[#191816] sm:text-6xl">
+      Find your everyday
 
-            <span className="block italic text-[#c9a77e]">
-              essential.
-            </span>
-          </h2>
+      <span className="block italic text-[#a37547]">
+        essential.
+      </span>
+    </h2>
 
-          <p className="mx-auto mt-7 max-w-lg text-sm leading-8 text-white/60">
-            Explore the collection and discover pieces chosen
-            with care.
-          </p>
+    <p className="mx-auto mt-7 max-w-lg text-sm leading-8 text-[#191816]/60">
+      Explore the collection and discover pieces chosen
+      with care.
+    </p>
 
-          <Link
-            to="/shop"
-            className="group mt-10 inline-flex items-center gap-5 border border-[#a37547] !bg-[#a37547] px-9 py-5 text-[10px] font-semibold tracking-[0.2em] !text-white transition-all duration-500 hover:-translate-y-1 hover:!border-[#29241f] hover:!bg-[#29241f] hover:!text-white hover:shadow-[0_10px_25px_rgba(41,35,31,0.2)]"
-          >
-            SHOP THE COLLECTION
+    <Link
+      to="/shop"
+      className="group mt-10 inline-flex min-h-[54px] w-full max-w-[310px] items-center justify-center gap-4 rounded-sm !bg-black px-6 py-4 text-center text-[10px] font-semibold tracking-[0.18em] !text-white shadow-md transition-all duration-300 hover:-translate-y-1 hover:!bg-[#a37547] sm:w-auto sm:min-w-[280px] sm:px-10"
+    >
+      <span className="!text-white">SHOP THE COLLECTION</span>
 
-            <ArrowRight
-              size={16}
-              className="transition-transform duration-300 group-hover:translate-x-1"
-            />
-          </Link>
-        </div>
-      </section>
+      <ArrowRight
+        size={16}
+        className="shrink-0 !text-white transition-transform duration-300 group-hover:translate-x-1"
+      />
+    </Link>
+  </div>
+</section>
     </main>
   );
 }

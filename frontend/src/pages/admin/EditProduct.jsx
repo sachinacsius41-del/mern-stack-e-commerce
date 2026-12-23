@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import {
@@ -15,6 +16,10 @@ import {
   RefreshCw,
   Image as ImageIcon,
   Tag,
+  Plus,
+  Trash2,
+  Palette,
+  Ruler,
 } from 'lucide-react';
 
 import api from '../../store/api/apiSlice';
@@ -30,6 +35,17 @@ const initial = {
   isActive: true,
   isFeatured: false,
 };
+
+const createVariant = () => ({
+  color: '',
+  colorCode: '#29231f',
+  size: '',
+  sku: '',
+  price: '',
+  salePrice: '',
+  stock: 0,
+  imageUrl: '',
+});
 
 const inputClass =
   'w-full rounded-xl border border-[#e9e4dc] bg-white px-4 py-3 text-sm text-[#29231f] outline-none transition placeholder:text-[#b5afa6] focus:border-[#a37547] focus:ring-4 focus:ring-[#a37547]/10';
@@ -97,9 +113,23 @@ export default function EditProduct() {
   const navigate = useNavigate();
 
   const [form, setForm] = useState(null);
+  const [variants, setVariants] = useState([]);
+  const [legacyVariants, setLegacyVariants] = useState([]);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [imageError, setImageError] = useState(false);
+
+  const variantStock = useMemo(
+    () =>
+      variants.reduce(
+        (total, variant) => total + Math.max(0, Number(variant.stock) || 0),
+        0
+      ),
+    [variants]
+  );
+
+  const hasVariants = variants.length > 0;
+  const availableStock = hasVariants ? variantStock : Number(form?.stock || 0);
 
   useEffect(() => {
     const loadProduct = async () => {
@@ -113,6 +143,37 @@ export default function EditProduct() {
           data?.data ||
           data?.product ||
           data;
+
+        const productVariants = Array.isArray(p.variants)
+          ? p.variants
+          : [];
+
+        const colorSizeVariants = productVariants.filter(
+          (variant) => variant.color && variant.size
+        );
+
+        const oldVariants = productVariants.filter(
+          (variant) => !(variant.color && variant.size)
+        );
+
+        setLegacyVariants(oldVariants);
+
+        setVariants(
+          colorSizeVariants.map((variant) => ({
+            _id: variant._id,
+            color: variant.color || '',
+            colorCode: variant.colorCode || '#29231f',
+            size: variant.size || '',
+            sku: variant.sku || '',
+            price: variant.price ?? '',
+            salePrice: variant.salePrice ?? '',
+            stock: variant.stock ?? 0,
+            imageUrl:
+              variant.images?.[0]?.url ||
+              variant.imageUrl ||
+              '',
+          }))
+        );
 
         setForm({
           name: p.name || '',
@@ -148,6 +209,24 @@ export default function EditProduct() {
     if (name === 'imageUrl') setImageError(false);
   };
 
+  const updateVariant = (index, field, value) => {
+    setVariants((prev) =>
+      prev.map((variant, i) =>
+        i === index
+          ? { ...variant, [field]: value }
+          : variant
+      )
+    );
+  };
+
+  const addVariant = () => {
+    setVariants((prev) => [...prev, createVariant()]);
+  };
+
+  const removeVariant = (index) => {
+    setVariants((prev) => prev.filter((_, i) => i !== index));
+  };
+
   const submit = async (e) => {
     e.preventDefault();
 
@@ -169,18 +248,92 @@ export default function EditProduct() {
       return;
     }
 
+    const combinations = new Set();
+
+    for (let index = 0; index < variants.length; index += 1) {
+      const variant = variants[index];
+
+      if (!variant.color.trim() || !variant.size.trim()) {
+        toast.error(`Variant ${index + 1}: Color and size are required`);
+        return;
+      }
+
+      const combination = `${variant.color.trim().toLowerCase()}::${variant.size
+        .trim()
+        .toLowerCase()}`;
+
+      if (combinations.has(combination)) {
+        toast.error(
+          `Duplicate combination: ${variant.color} / ${variant.size}`
+        );
+        return;
+      }
+
+      combinations.add(combination);
+
+      const variantPrice =
+        variant.price === '' ? Number(form.price) : Number(variant.price);
+
+      const variantSalePrice =
+        variant.salePrice === '' ? null : Number(variant.salePrice);
+
+      if (
+        !Number.isFinite(variantPrice) ||
+        variantPrice < 0 ||
+        (variantSalePrice !== null &&
+          (!Number.isFinite(variantSalePrice) ||
+            variantSalePrice < 0 ||
+            variantSalePrice > variantPrice))
+      ) {
+        toast.error(`Variant ${index + 1}: Please check the pricing`);
+        return;
+      }
+
+      if (
+        variant.stock === '' ||
+        !Number.isInteger(Number(variant.stock)) ||
+        Number(variant.stock) < 0
+      ) {
+        toast.error(`Variant ${index + 1}: Enter a valid stock quantity`);
+        return;
+      }
+    }
+
     setSaving(true);
 
     try {
+      const formattedVariants = variants.map((variant) => ({
+        ...(variant._id ? { _id: variant._id } : {}),
+        color: variant.color.trim(),
+        colorCode: variant.colorCode || '#29231f',
+        size: variant.size.trim(),
+        sku: variant.sku.trim(),
+        price:
+          variant.price === ''
+            ? Number(form.price)
+            : Number(variant.price),
+        salePrice:
+          variant.salePrice === ''
+            ? null
+            : Number(variant.salePrice),
+        stock: Number(variant.stock),
+        images: variant.imageUrl
+          ? [{ url: variant.imageUrl.trim() }]
+          : [],
+      }));
+
       const payload = {
         ...form,
         name: form.name.trim(),
         sku: form.sku.trim(),
         price: Number(form.price),
         salePrice:
-  form.salePrice === '' ? null : Number(form.salePrice),
-        stock: Number(form.stock),
-        images: form.imageUrl ? [{ url: form.imageUrl }] : [],
+          form.salePrice === '' ? null : Number(form.salePrice),
+        stock: hasVariants ? variantStock : Number(form.stock),
+        images: form.imageUrl
+          ? [{ url: form.imageUrl.trim() }]
+          : [],
+        variants: [...legacyVariants, ...formattedVariants],
       };
 
       delete payload.imageUrl;
@@ -433,7 +586,11 @@ export default function EditProduct() {
                 <Field
                   label="Stock quantity"
                   required
-                  hint="Number of units currently available"
+                  hint={
+                    hasVariants
+                      ? 'Automatically calculated from all variant stock.'
+                      : 'Number of units currently available'
+                  }
                 >
                   <div className="relative">
                     <Boxes
@@ -446,9 +603,14 @@ export default function EditProduct() {
                       min="0"
                       step="1"
                       required
-                      value={form.stock}
+                      value={hasVariants ? variantStock : form.stock}
                       onChange={change}
-                      className={`${inputClass} pl-10`}
+                      disabled={hasVariants}
+                      className={`${inputClass} pl-10 ${
+                        hasVariants
+                          ? 'cursor-not-allowed bg-[#f8f7f4]'
+                          : ''
+                      }`}
                     />
                   </div>
                 </Field>
@@ -456,17 +618,314 @@ export default function EditProduct() {
                 <div className="flex items-end">
                   <div className="w-full rounded-xl bg-[#f8f6f2] px-4 py-3">
                     <p className="text-xs text-[#89837a]">
-                      Inventory value
+                      Total inventory value
                     </p>
                     <p className="mt-1 text-lg font-semibold text-[#29231f]">
                       ₹
                       {(
-                        Number(form.price || 0) *
-                        Number(form.stock || 0)
+                        Number(form.price || 0) * availableStock
                       ).toLocaleString('en-IN')}
                     </p>
                   </div>
                 </div>
+              </div>
+            </section>
+
+            {/* Color and size variants */}
+            <section className="overflow-hidden rounded-2xl border border-[#eae5dc] bg-white shadow-[0_4px_24px_rgba(41,35,31,0.035)]">
+              <div className="flex flex-col justify-between gap-4 border-b border-[#eeeae3] px-5 py-5 sm:flex-row sm:items-center sm:px-7">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#f7f1e9] text-[#a37547]">
+                    <Palette size={19} />
+                  </span>
+
+                  <div>
+                    <h2 className="font-serif text-xl text-[#29231f]">
+                      Color & Size Variants
+                    </h2>
+                    <p className="mt-0.5 text-xs text-[#918b82]">
+                      Manage individual combinations and inventory
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={addVariant}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#29231f] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#a37547]"
+                >
+                  <Plus size={16} />
+                  Add Variant
+                </button>
+              </div>
+
+              <div className="space-y-5 p-5 sm:p-7">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#eee5d9] bg-[#faf7f2] px-4 py-3">
+                  <div>
+                    <p className="text-sm font-semibold text-[#39342f]">
+                      Variant inventory
+                    </p>
+                    <p className="mt-1 text-xs text-[#89837a]">
+                      Each color and size combination has its own stock.
+                    </p>
+                  </div>
+
+                  <div className="text-right">
+                    <p className="text-xl font-semibold text-[#a37547]">
+                      {variantStock}
+                    </p>
+                    <p className="text-[11px] text-[#89837a]">
+                      Total units
+                    </p>
+                  </div>
+                </div>
+
+                {variants.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-[#ded8ce] bg-[#fbfaf8] px-5 py-10 text-center">
+                    <Palette
+                      size={30}
+                      className="mx-auto text-[#b4a28e]"
+                    />
+                    <h3 className="mt-3 text-sm font-semibold text-[#39342f]">
+                      No variants added
+                    </h3>
+                    <p className="mx-auto mt-1 max-w-sm text-xs leading-5 text-[#89837a]">
+                      This product currently uses regular product-level
+                      pricing and inventory. Add variants if customers can
+                      choose different colors and sizes.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={addVariant}
+                      className="mt-4 inline-flex items-center gap-2 rounded-lg border border-[#cdb99f] bg-white px-4 py-2.5 text-xs font-semibold text-[#a37547] transition hover:bg-[#faf6f1]"
+                    >
+                      <Plus size={15} />
+                      Add first variant
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-5">
+                    {variants.map((variant, index) => (
+                      <div
+                        key={variant._id || `variant-${index}`}
+                        className="rounded-2xl border border-[#e9e4dc] bg-[#fdfcfb] p-4 sm:p-5"
+                      >
+                        <div className="mb-5 flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-2">
+                            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#f3ece3] text-[#a37547]">
+                              <Ruler size={16} />
+                            </span>
+                            <div>
+                              <h3 className="text-sm font-semibold text-[#39342f]">
+                                Variant {index + 1}
+                              </h3>
+                              <p className="text-[11px] text-[#969087]">
+                                Color and size combination
+                              </p>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => removeVariant(index)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#f0d9d5] px-3 py-2 text-xs font-semibold text-[#b65e51] transition hover:bg-[#fff4f2]"
+                          >
+                            <Trash2 size={14} />
+                            Remove
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                          <Field label="Color name" required>
+                            <input
+                              value={variant.color}
+                              onChange={(e) =>
+                                updateVariant(
+                                  index,
+                                  'color',
+                                  e.target.value
+                                )
+                              }
+                              placeholder="e.g. Black"
+                              className={inputClass}
+                            />
+                          </Field>
+
+                          <Field label="Color code">
+                            <div className="flex gap-2">
+                              <input
+                                type="color"
+                                value={
+                                  /^#[0-9A-Fa-f]{6}$/.test(
+                                    variant.colorCode
+                                  )
+                                    ? variant.colorCode
+                                    : '#29231f'
+                                }
+                                onChange={(e) =>
+                                  updateVariant(
+                                    index,
+                                    'colorCode',
+                                    e.target.value
+                                  )
+                                }
+                                className="h-[46px] w-14 cursor-pointer rounded-xl border border-[#e9e4dc] bg-white p-1"
+                              />
+                              <input
+                                value={variant.colorCode}
+                                onChange={(e) =>
+                                  updateVariant(
+                                    index,
+                                    'colorCode',
+                                    e.target.value
+                                  )
+                                }
+                                placeholder="#29231f"
+                                className={inputClass}
+                              />
+                            </div>
+                          </Field>
+
+                          <Field label="Size" required>
+                            <input
+                              value={variant.size}
+                              onChange={(e) =>
+                                updateVariant(
+                                  index,
+                                  'size',
+                                  e.target.value
+                                )
+                              }
+                              placeholder="e.g. S, M, L, XL"
+                              className={inputClass}
+                            />
+                          </Field>
+
+                          <Field label="Variant SKU">
+                            <input
+                              value={variant.sku}
+                              onChange={(e) =>
+                                updateVariant(
+                                  index,
+                                  'sku',
+                                  e.target.value
+                                )
+                              }
+                              placeholder="e.g. MAISON-BLK-M"
+                              className={inputClass}
+                            />
+                          </Field>
+
+                          <Field label="Regular price (₹)" required>
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              value={variant.price}
+                              onChange={(e) =>
+                                updateVariant(
+                                  index,
+                                  'price',
+                                  e.target.value
+                                )
+                              }
+                              placeholder={`Default: ₹${form.price || 0}`}
+                              className={inputClass}
+                            />
+                          </Field>
+
+                          <Field label="Sale price (₹)">
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              value={variant.salePrice}
+                              onChange={(e) =>
+                                updateVariant(
+                                  index,
+                                  'salePrice',
+                                  e.target.value
+                                )
+                              }
+                              placeholder="Optional"
+                              className={inputClass}
+                            />
+                          </Field>
+
+                          <Field label="Stock quantity" required>
+                            <input
+                              type="number"
+                              min="0"
+                              step="1"
+                              value={variant.stock}
+                              onChange={(e) =>
+                                updateVariant(
+                                  index,
+                                  'stock',
+                                  e.target.value
+                                )
+                              }
+                              className={inputClass}
+                            />
+                          </Field>
+
+                          <Field
+                            label="Variant image URL"
+                            hint="Optional color-specific product image."
+                          >
+                            <input
+                              type="url"
+                              value={variant.imageUrl}
+                              onChange={(e) =>
+                                updateVariant(
+                                  index,
+                                  'imageUrl',
+                                  e.target.value
+                                )
+                              }
+                              placeholder="https://example.com/image.jpg"
+                              className={inputClass}
+                            />
+                          </Field>
+                        </div>
+
+                        <div className="mt-4 flex items-center gap-3 rounded-xl bg-white p-3">
+                          <span
+                            className="h-8 w-8 shrink-0 rounded-lg border border-black/10"
+                            style={{
+                              backgroundColor:
+                                /^#[0-9A-Fa-f]{6}$/.test(
+                                  variant.colorCode
+                                )
+                                  ? variant.colorCode
+                                  : '#29231f',
+                            }}
+                          />
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-semibold text-[#39342f]">
+                              {variant.color || 'Color not specified'}
+                              {' / '}
+                              {variant.size || 'Size not specified'}
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-[#89837a]">
+                              {variant.stock || 0} units in stock
+                            </p>
+                          </div>
+                          <span className="ml-auto text-sm font-semibold text-[#a37547]">
+                            ₹
+                            {Number(
+                              variant.salePrice !== ''
+                                ? variant.salePrice
+                                : variant.price !== ''
+                                  ? variant.price
+                                  : form.price || 0
+                            ).toLocaleString('en-IN')}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </section>
 
@@ -613,9 +1072,16 @@ export default function EditProduct() {
                 </div>
 
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-sm text-[#89837a]">Stock</span>
+                  <span className="text-sm text-[#89837a]">Variants</span>
                   <span className="text-sm font-semibold text-[#39342f]">
-                    {form.stock || '0'} units
+                    {variants.length}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-sm text-[#89837a]">Total stock</span>
+                  <span className="text-sm font-semibold text-[#39342f]">
+                    {availableStock} units
                   </span>
                 </div>
 
@@ -646,8 +1112,9 @@ export default function EditProduct() {
               </div>
 
               <p className="mt-3 text-sm leading-6 text-[#74675a]">
-                Keep your product information and pricing accurate to provide
-                customers with a consistent shopping experience.
+                Each color and size combination maintains separate pricing
+                and inventory. Keep variant SKUs unique for easier stock
+                management.
               </p>
             </div>
           </aside>

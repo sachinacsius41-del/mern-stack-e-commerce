@@ -512,14 +512,13 @@ function About() {
             approach to your wardrobe.
           </p>
 
-          <Link
-            to="/shop"
-            className="about-cta mt-10 inline-flex items-center gap-5 px-10 py-5 text-[10px] font-medium tracking-[0.25em]"
-          >
-            SHOP THE COLLECTION
-            <ArrowRight size={16} />
-          </Link>
-
+         <Link
+  to="/shop"
+  className="about-cta mt-10 inline-flex min-h-[54px] w-full max-w-[310px] items-center justify-center gap-4 rounded-sm !bg-black px-6 py-4 text-center text-[10px] font-semibold tracking-[0.18em] !text-white shadow-md transition-all duration-300 hover:!bg-[#a37547] sm:w-auto sm:min-w-[280px] sm:px-10"
+>
+  <span className="!text-white">SHOP THE COLLECTION</span>
+  <ArrowRight size={16} className="shrink-0 !text-white" />
+</Link>
           <p className="mt-12 font-serif text-2xl italic tracking-wide text-[#a37547]">
             MAISON
           </p>

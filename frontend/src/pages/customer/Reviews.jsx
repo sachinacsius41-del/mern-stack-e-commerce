@@ -477,13 +477,17 @@ export default function Reviews() {
             experience and help others discover pieces worth keeping.
           </p>
 
-          <Link
-            to="/shop"
-            className="contact-bottom-button mt-10 px-10 py-5 text-[10px] font-semibold tracking-[0.25em]"
-          >
-            DISCOVER THE COLLECTION
-            <ArrowUpRight size={17} strokeWidth={1.7} />
-          </Link>
+        <Link
+  to="/shop"
+  className="contact-bottom-button mt-10 inline-flex min-h-[54px] w-full max-w-[310px] items-center justify-center gap-4 rounded-sm !bg-black px-6 py-4 text-center text-[10px] font-semibold tracking-[0.18em] !text-white shadow-md transition-all duration-300 hover:!bg-[#a37547] sm:w-auto sm:min-w-[280px] sm:px-10"
+>
+  <span className="!text-white">DISCOVER THE COLLECTION</span>
+  <ArrowUpRight
+    size={17}
+    strokeWidth={1.7}
+    className="shrink-0 !text-white"
+  />
+</Link>
 
           <div className="mx-auto mt-12 h-px w-14 bg-[#a37547]/50" />
 

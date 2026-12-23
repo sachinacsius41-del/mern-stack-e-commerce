@@ -16,6 +16,8 @@ import {
   PackageCheck,
   LockKeyhole,
   Sparkles,
+  Palette,
+  Ruler,
 } from 'lucide-react';
 
 import {
@@ -59,6 +61,54 @@ const getBannerImage = (banner) => {
   return banner?.imageUrl || '';
 };
 
+const getVariantFromCartItem = (item) => {
+  if (item?.variant && typeof item.variant === 'object') {
+    return item.variant;
+  }
+
+  const product = item?.product || {};
+  const variantId =
+    item?.variantId?._id ||
+    item?.variantId ||
+    '';
+
+  if (!variantId || !Array.isArray(product.variants)) {
+    return {};
+  }
+
+  return (
+    product.variants.find(
+      (variant) => String(variant._id) === String(variantId)
+    ) || {}
+  );
+};
+
+const getVariantImage = (variant, product) => {
+  const variantImages = Array.isArray(variant?.images)
+    ? variant.images
+    : [];
+
+  const firstVariantImage = variantImages.find((image) => {
+    if (typeof image === 'string') return image.trim();
+
+    return Boolean(image?.url || image?.secure_url);
+  });
+
+  if (typeof firstVariantImage === 'string') {
+    return firstVariantImage;
+  }
+
+  if (firstVariantImage?.url || firstVariantImage?.secure_url) {
+    return firstVariantImage.url || firstVariantImage.secure_url;
+  }
+
+  return (
+    product?.images?.length
+      ? getProductImage(product)
+      : getProductImage(product)
+  );
+};
+
 function Cart() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -77,7 +127,7 @@ function Cart() {
   const [updatingItemId, setUpdatingItemId] = useState(null);
   const [removingItemId, setRemovingItemId] = useState(null);
 
-  // Load cart banners
+  // Load cart banners.
   const loadBanners = useCallback(async () => {
     try {
       const response = await api.get('/banners', {
@@ -137,14 +187,14 @@ function Cart() {
     };
   }, [loadBanners]);
 
-  // Initial cart loading
+  // Initial cart loading.
   useEffect(() => {
     if (isAuthenticated) {
       dispatch(fetchCart());
     }
   }, [dispatch, isAuthenticated]);
 
-  // Update quantity without refetching the entire cart
+  // Update quantity with stock validation.
   const update = async (item, quantity) => {
     if (
       quantity < 1 ||
@@ -158,6 +208,22 @@ function Cart() {
 
     if (!itemId) {
       toast.error('Cart item ID is missing.');
+      return;
+    }
+
+    const variant = getVariantFromCartItem(item);
+    const product = item.product || {};
+
+    const availableStock = Number(
+      item.availableStock ??
+      variant.stock ??
+      product.stock ??
+      product.stockQuantity ??
+      0
+    );
+
+    if (quantity > availableStock) {
+      toast.error('You have reached the available stock.');
       return;
     }
 
@@ -180,7 +246,7 @@ function Cart() {
     }
   };
 
-  // Remove item
+  // Remove item.
   const remove = async (item) => {
     if (
       updatingItemId !== null ||
@@ -232,7 +298,7 @@ function Cart() {
 
   const heroBanner = banners[0];
 
-  // Authentication screen
+  // Authentication screen.
   if (!isAuthenticated) {
     return (
       <main className="maison-page flex min-h-[65vh] items-center justify-center px-5 py-20">
@@ -276,7 +342,7 @@ function Cart() {
     );
   }
 
-  // Show full-screen loader only during initial cart loading
+  // Initial cart loading.
   if (loading && !items.length) {
     return <Loader fullScreen />;
   }
@@ -488,30 +554,60 @@ function Cart() {
 
                 {items.map((item) => {
                   const product = item.product || {};
+                  const variant = getVariantFromCartItem(item);
 
                   const productId = product._id || product.id;
-
                   const itemId = item._id || item.id;
 
                   const price = Number(
                     item.unitPrice ??
                     item.price ??
+                    (
+                      variant.salePrice != null &&
+                      Number(variant.salePrice) < Number(variant.price)
+                        ? variant.salePrice
+                        : variant.price
+                    ) ??
                     product.salePrice ??
                     product.price ??
                     0
                   );
 
-                  const image = getProductImage(product);
+                  const image =
+                    item.image ||
+                    getVariantImage(variant, product);
 
                   const quantity = Number(item.quantity || 1);
 
+                  const availableStock = Number(
+                    item.availableStock ??
+                    variant.stock ??
+                    product.stock ??
+                    product.stockQuantity ??
+                    0
+                  );
+
+                  const color =
+                    item.color ||
+                    variant.color ||
+                    '';
+
+                  const colorCode =
+                    item.colorCode ||
+                    variant.colorCode ||
+                    '';
+
+                  const size =
+                    item.size ||
+                    variant.size ||
+                    '';
+
                   const isUpdating = updatingItemId === itemId;
                   const isRemoving = removingItemId === itemId;
-                  const isBusy = isUpdating || isRemoving;
 
                   return (
                     <article
-                      key={itemId || productId}
+                      key={itemId || `${productId}-${variant._id || ''}`}
                       className="maison-card group flex gap-4 p-4 transition-all duration-300 hover:-translate-y-0.5 sm:gap-6 sm:p-5"
                     >
 
@@ -556,7 +652,10 @@ function Cart() {
                             <button
                               type="button"
                               onClick={() => remove(item)}
-                              disabled={removingItemId !== null || updatingItemId !== null}
+                              disabled={
+                                removingItemId !== null ||
+                                updatingItemId !== null
+                              }
                               aria-label={`Remove ${product.name || 'product'}`}
                               className="rounded-full p-2 text-[#aaa198] transition hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40"
                             >
@@ -578,9 +677,58 @@ function Cart() {
                             </p>
                           )}
 
+                          {/* Selected variant information */}
+
+                          {(color || size) && (
+                            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+
+                              {color && (
+                                <div className="flex items-center gap-2 text-xs text-[#81796f]">
+                                  <Palette
+                                    size={13}
+                                    className="text-[#a37547]"
+                                  />
+
+                                  {colorCode && (
+                                    <span
+                                      className="h-3.5 w-3.5 rounded-full border border-black/10"
+                                      style={{
+                                        backgroundColor: colorCode,
+                                      }}
+                                    />
+                                  )}
+
+                                  <span>
+                                    Color: {color}
+                                  </span>
+                                </div>
+                              )}
+
+                              {size && (
+                                <div className="flex items-center gap-2 text-xs text-[#81796f]">
+                                  <Ruler
+                                    size={13}
+                                    className="text-[#a37547]"
+                                  />
+
+                                  <span>
+                                    Size: {size}
+                                  </span>
+                                </div>
+                              )}
+
+                            </div>
+                          )}
+
                           <p className="mt-3 text-sm font-semibold text-[#29241f]">
                             {formatCurrency(price)}
                           </p>
+
+                          {availableStock > 0 && (
+                            <p className="mt-1 text-[10px] text-[#948c82]">
+                              {availableStock} available
+                            </p>
+                          )}
 
                         </div>
 
@@ -611,6 +759,7 @@ function Cart() {
                               {isUpdating && (
                                 <span className="h-3 w-3 animate-spin rounded-full border border-[#a37547] border-t-transparent" />
                               )}
+
                               {quantity}
                             </span>
 
@@ -621,7 +770,8 @@ function Cart() {
                               }
                               disabled={
                                 updatingItemId !== null ||
-                                removingItemId !== null
+                                removingItemId !== null ||
+                                quantity >= availableStock
                               }
                               aria-label="Increase quantity"
                               className="flex h-9 w-9 items-center justify-center text-[#514a42] transition hover:bg-[#f7f5f1] disabled:cursor-not-allowed disabled:opacity-40"

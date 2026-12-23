@@ -84,14 +84,14 @@ function ProductCard({
         </button>
 
         {/* Add to Bag */}
-        <div className="absolute inset-x-0 bottom-0 translate-y-full p-3 transition-transform duration-300 group-hover:translate-y-0 max-sm:static max-sm:translate-y-0 max-sm:bg-white">
+        <div className="absolute inset-x-0 bottom-0 translate-y-full p-3 transition-transform duration-300 group-hover:translate-y-0 max-sm:static max-sm:translate-y-0 max-sm:bg-white max-sm:p-1.5">
           <button
             type="button"
             onClick={() => onAddToCart?.(product)}
             disabled={stock <= 0}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#191816] px-4 py-3 text-[10px] font-semibold tracking-[0.15em] text-white transition hover:bg-[#8f623b] disabled:cursor-not-allowed disabled:bg-gray-400"
+            className="flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-[#191816] px-2 py-1 text-[9px] font-semibold tracking-[0.1em] text-white transition hover:bg-[#8f623b] disabled:cursor-not-allowed disabled:bg-gray-400 sm:h-auto sm:gap-2 sm:px-4 sm:py-3 sm:text-[10px] sm:tracking-[0.15em]"
           >
-            <ShoppingBag size={15} />
+            <ShoppingBag size={13} className="shrink-0 sm:h-[15px] sm:w-[15px]" />
             {stock > 0 ? 'ADD TO BAG' : 'OUT OF STOCK'}
           </button>
         </div>

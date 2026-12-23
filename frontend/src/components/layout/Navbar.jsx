@@ -1,6 +1,6 @@
 
-import { useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Search,
   UserRound,
@@ -9,183 +9,205 @@ import {
   Menu,
   X,
   ArrowRight,
-  Star,
 } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import MobileMenu from './MobileMenu';
 
-function Navbar() {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+const navLinks = [
+  { label: 'HOME', to: '/' },
+  { label: 'SHOP', to: '/shop' },
+  { label: 'COLLECTIONS', to: '/categories' },
+  { label: 'REVIEWS', to: '/reviews' },
+  { label: 'OUR STORY', to: '/about' },
+  { label: 'CONTACT', to: '/contact' },
+];
+
+const Navbar = () => {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
 
   const navigate = useNavigate();
   const location = useLocation();
 
   const user = useSelector((state) => state.auth.user);
   const cartItems = useSelector((state) => state.cart?.items || []);
-  const wishlistItems = useSelector((state) => state.wishlist?.items || []);
+  const wishlistItems = useSelector(
+    (state) => state.wishlist?.items || []
+  );
 
   const cartCount = cartItems.reduce(
-    (total, item) => total + Number(item.quantity || 1),
+    (total, item) => total + (Number(item.quantity) || 1),
     0
   );
 
   const wishlistCount = wishlistItems.length;
 
-  const links = [
-    { to: '/', label: 'HOME' },
-    { to: '/shop', label: 'SHOP' },
-    { to: '/categories', label: 'COLLECTIONS' },
-    { to: '/reviews', label: 'REVIEWS' },
-    { to: '/about', label: 'OUR STORY' },
-    { to: '/contact', label: 'CONTACT' },
-  ];
+  // Navbar moves up when announcement bar scrolls away
+  useEffect(() => {
+    const handleScroll = () => {
+      setIsScrolled(window.scrollY > 20);
+    };
 
-  const handleSearch = (event) => {
-    event.preventDefault();
+    handleScroll();
+
+    window.addEventListener('scroll', handleScroll, {
+      passive: true,
+    });
+
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+    };
+  }, []);
+
+  // Close menus when route changes
+  useEffect(() => {
+    setSearchOpen(false);
+    setMobileMenuOpen(false);
+  }, [location.pathname, location.search]);
+
+  const handleSearch = (e) => {
+    e.preventDefault();
 
     const search = searchTerm.trim();
 
     if (!search) return;
 
     navigate(`/shop?search=${encodeURIComponent(search)}`);
-
-    setSearchOpen(false);
     setSearchTerm('');
+    setSearchOpen(false);
   };
+
+  const iconButtonClass =
+    'maison-pill-icon relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#29231f] transition-all duration-300 hover:bg-[#a37547]/10 hover:text-[#a37547]';
 
   return (
     <>
-      <header className="sticky top-0 z-50 border-b border-[#e9e3da] bg-[#faf9f6]/95 shadow-[0_5px_25px_rgba(35,29,22,0.05)] backdrop-blur-2xl">
+      {/* Floating Glass Navbar */}
+      <header
+        className={`maison-floating-navbar fixed left-1/2 z-50 w-[95%] max-w-[1440px] -translate-x-1/2 rounded-full border border-[#a37547]/15 bg-white/75 shadow-[0_8px_35px_rgba(25,24,22,0.09)] backdrop-blur-2xl transition-[top] duration-300 ease-in-out ${
+          isScrolled ? 'top-3' : 'top-[42px]'
+        }`}
+      >
+        <div className="relative flex h-[66px] items-center justify-between px-4 sm:h-[72px] sm:px-6 lg:px-8">
 
-        {/* MAIN HEADER */}
-        <div className="mx-auto flex h-[76px] max-w-[1600px] items-center justify-between px-5 sm:h-[86px] sm:px-8 lg:px-14">
-
-          {/* LEFT BRAND */}
+          {/* Logo */}
           <Link
             to="/"
-            className="group flex shrink-0 flex-col"
+            className="relative z-10 flex shrink-0 items-center gap-2"
+            aria-label="MAISON Home"
           >
-            <span className="maison-heading text-[29px] font-semibold leading-none tracking-[0.22em] text-[#191816] transition-colors duration-300 group-hover:text-[#a37547] sm:text-[35px]">
+            <span className="font-serif text-[25px] font-semibold tracking-[0.13em] text-[#191816] sm:text-[29px]">
               MAISON
-            </span>
-
-            <span className="mt-2 text-[8px] font-semibold tracking-[0.42em] text-[#a37547] sm:text-[9px]">
-              PREMIUM COLLECTION
             </span>
           </Link>
 
-          {/* RIGHT NAVIGATION + ACTIONS */}
-          <div className="flex items-center gap-2 sm:gap-4 lg:gap-7">
+          {/* Desktop Navigation */}
+          <nav className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-3 2xl:flex">
+            {navLinks.map((link) => (
+              <NavLink
+                key={link.to}
+                to={link.to}
+                className={({ isActive }) =>
+                  `whitespace-nowrap rounded-full px-3 py-2 text-[15px] font-medium tracking-[0.04em] transition-all duration-300 ${
+                    isActive
+                      ? 'bg-[#a37547]/10 text-[#a37547]'
+                      : 'text-[#4a4640] hover:-translate-y-[1px] hover:bg-[#a37547]/10 hover:text-[#a37547]'
+                  }`
+                }
+              >
+                {link.label}
+              </NavLink>
+            ))}
+          </nav>
 
-            {/* DESKTOP NAV */}
-            <nav className="hidden items-center gap-5 xl:flex 2xl:gap-8">
-              {links.map((item) => {
-                const active =
-                  item.to === '/'
-                    ? location.pathname === '/'
-                    : location.pathname === item.to ||
-                      location.pathname.startsWith(`${item.to}/`);
+          {/* Right Actions */}
+          <div className="relative z-10 ml-auto flex items-center gap-1 sm:gap-2">
 
-                return (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    className={`group relative whitespace-nowrap py-3 text-[10px] font-bold tracking-[0.16em] transition-colors duration-300 ${
-                      active
-                        ? 'text-[#a37547]'
-                        : 'text-[#403a33] hover:text-[#a37547]'
-                    }`}
-                  >
-                    {item.label}
-
-                    <span
-                      className={`absolute bottom-0 left-0 h-[1px] bg-[#a37547] transition-all duration-300 ${
-                        active
-                          ? 'w-full'
-                          : 'w-0 group-hover:w-full'
-                      }`}
-                    />
-                  </Link>
-                );
-              })}
-            </nav>
-
-            {/* DIVIDER */}
-            <span className="hidden h-7 w-px bg-[#e5ded4] xl:block" />
-
-            {/* SEARCH */}
+            {/* Search */}
             <button
               type="button"
-              onClick={() => setSearchOpen((previous) => !previous)}
-              aria-label="Search"
-              className="flex h-10 w-10 items-center justify-center rounded-full text-[#29241f] transition duration-300 hover:bg-[#f0ebe3] hover:text-[#a37547]"
+              onClick={() => {
+                setSearchOpen((prev) => !prev);
+                setMobileMenuOpen(false);
+              }}
+              className={iconButtonClass}
+              aria-label="Toggle search"
+              aria-expanded={searchOpen}
             >
               {searchOpen ? (
-                <X size={20} />
+                <X size={18} strokeWidth={1.7} />
               ) : (
-                <Search size={20} strokeWidth={1.7} />
+                <Search size={18} strokeWidth={1.7} />
               )}
             </button>
 
-            {/* ACCOUNT */}
+            {/* Account */}
             <Link
               to={user ? '/account' : '/login'}
-              aria-label="My account"
-              className="hidden h-10 w-10 items-center justify-center rounded-full text-[#29241f] transition duration-300 hover:bg-[#f0ebe3] hover:text-[#a37547] sm:flex"
+              className={`${iconButtonClass} hidden sm:flex`}
+              aria-label="Account"
             >
-              <UserRound size={20} strokeWidth={1.7} />
+              <UserRound size={18} strokeWidth={1.7} />
             </Link>
 
-            {/* WISHLIST */}
+            {/* Wishlist */}
             <Link
               to="/wishlist"
+              className={`${iconButtonClass} hidden sm:flex`}
               aria-label="Wishlist"
-              className="relative flex h-10 w-10 items-center justify-center rounded-full text-[#29241f] transition duration-300 hover:bg-[#f0ebe3] hover:text-[#a37547]"
             >
-              <Heart size={20} strokeWidth={1.7} />
+              <Heart size={18} strokeWidth={1.7} />
 
               {wishlistCount > 0 && (
-                <span className="absolute right-0 top-0 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-[#a37547] px-1 text-[9px] font-bold text-white">
+                <span className="maison-pill-count absolute -right-0.5 -top-0.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[#a37547] px-1 text-[9px] font-semibold text-white">
                   {wishlistCount}
                 </span>
               )}
             </Link>
 
-            {/* CART */}
+            {/* Cart */}
             <Link
               to="/cart"
+              className={`${iconButtonClass} hidden sm:flex`}
               aria-label="Shopping bag"
-              className="relative flex h-10 w-10 items-center justify-center rounded-full text-[#29241f] transition duration-300 hover:bg-[#f0ebe3] hover:text-[#a37547]"
             >
-              <ShoppingBag size={21} strokeWidth={1.7} />
+              <ShoppingBag size={18} strokeWidth={1.7} />
 
               {cartCount > 0 && (
-                <span className="absolute right-0 top-0 flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-[#a37547] px-1 text-[9px] font-bold text-white">
+                <span className="maison-pill-count absolute -right-0.5 -top-0.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[#a37547] px-1 text-[9px] font-semibold text-white">
                   {cartCount}
                 </span>
               )}
             </Link>
 
-            {/* MOBILE MENU */}
+            {/* Mobile Menu Toggle */}
             <button
               type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Open menu"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#e5ded4] text-[#29241f] transition duration-300 hover:border-[#a37547] hover:bg-[#f0ebe3] hover:text-[#a37547] xl:hidden"
+              onClick={() => {
+                setMobileMenuOpen((prev) => !prev);
+                setSearchOpen(false);
+              }}
+              className={`${iconButtonClass} 2xl:hidden`}
+              aria-label="Toggle navigation"
+              aria-expanded={mobileMenuOpen}
             >
-              <Menu size={21} strokeWidth={1.7} />
+              {mobileMenuOpen ? (
+                <X size={20} strokeWidth={1.7} />
+              ) : (
+                <Menu size={20} strokeWidth={1.7} />
+              )}
             </button>
           </div>
         </div>
 
-        {/* SEARCH PANEL */}
+        {/* Search Panel */}
         {searchOpen && (
-          <div className="animate-in fade-in slide-in-from-top-2 border-t border-[#e9e3da] bg-[#faf9f6] px-5 py-5 duration-300">
+          <div className="maison-pill-search absolute left-0 right-0 top-[calc(100%+12px)] rounded-2xl border border-[#a37547]/15 bg-white/90 p-4 shadow-[0_12px_35px_rgba(25,24,22,0.10)] backdrop-blur-2xl sm:p-5">
             <form
               onSubmit={handleSearch}
-              className="mx-auto flex max-w-2xl items-center gap-3 border border-[#e5ded4] bg-white px-5 py-3 shadow-[0_8px_25px_rgba(35,29,22,0.05)] transition focus-within:border-[#a37547]"
+              className="flex items-center gap-3"
             >
               <Search
                 size={19}
@@ -195,31 +217,34 @@ function Navbar() {
               <input
                 type="search"
                 value={searchTerm}
-                onChange={(event) => setSearchTerm(event.target.value)}
-                placeholder="Search products and collections..."
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search the collection..."
                 autoFocus
-                className="w-full bg-transparent py-2 text-sm text-[#29241f] outline-none placeholder:text-[#aaa198]"
+                className="min-w-0 flex-1 bg-transparent text-sm text-[#29231f] outline-none placeholder:text-[#99928a]"
               />
 
               <button
                 type="submit"
-                className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#a37547] px-4 py-3 text-[10px] font-bold tracking-[0.14em] text-white transition duration-300 hover:bg-[#805832]"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#191816] text-white transition-colors duration-300 hover:bg-[#a37547]"
+                aria-label="Search products"
               >
-                SEARCH
-                <ArrowRight size={14} />
+                <ArrowRight size={17} />
               </button>
             </form>
           </div>
         )}
       </header>
 
-      {/* MOBILE NAVIGATION */}
+      {/* Navbar Spacer */}
+      <div className="h-[125px]" aria-hidden="true" />
+
+      {/* Existing Mobile Menu */}
       <MobileMenu
         isOpen={mobileMenuOpen}
         onClose={() => setMobileMenuOpen(false)}
       />
     </>
   );
-}
+};
 
 export default Navbar;
