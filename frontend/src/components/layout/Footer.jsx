@@ -7,7 +7,7 @@ import {
 
 const exploreLinks = [
   { label: 'Home', to: '/' },
-  { label: 'Shop All', to: '/shop' },
+  { label: 'Shop', to: '/shop' },
   { label: 'Collections', to: '/categories' },
   { label: 'Our Story', to: '/about' },
   { label: 'Contact Us', to: '/contact' },
