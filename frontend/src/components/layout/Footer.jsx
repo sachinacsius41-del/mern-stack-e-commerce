@@ -14,10 +14,11 @@ const exploreLinks = [
 ];
 
 const customerLinks = [
-  { label: 'My Account', to: '/account' },
-  { label: 'My Orders', to: '/my-orders' },
-  { label: 'Wishlist', to: '/wishlist' },
-  { label: 'Shopping Bag', to: '/cart' },
+  { label: 'My Account', path: '/account' },
+  { label: 'My Orders', path: '/my-orders' },
+  { label: 'My Addresses', path: '/addresses' },
+  { label: 'Wishlist', path: '/wishlist' },
+  { label: 'Shopping Bag', path: '/cart' },
 ];
 
 const supportLinks = [
