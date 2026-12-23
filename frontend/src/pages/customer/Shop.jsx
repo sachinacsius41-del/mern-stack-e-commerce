@@ -751,16 +751,27 @@ function Shop() {
 
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[230px_minmax(0,1fr)] lg:gap-7 xl:grid-cols-[245px_minmax(0,1fr)]">
 
-          {/* LEFT SIDEBAR */}
+         {/* LEFT SIDEBAR — STICKY ON DESKTOP */}
 
-          <aside className="min-w-0">
-            <ProductFilters
-              categories={categories}
-              filters={filters}
-              onFilterChange={handleFilterChange}
-              onReset={handleResetFilters}
-            />
-          </aside>
+<aside
+  className="
+    min-w-0
+    lg:sticky
+    lg:top-[90px]
+    lg:self-start
+    lg:max-h-[calc(100dvh-110px)]
+    lg:overflow-y-auto
+    lg:overscroll-contain
+    lg:[scrollbar-width:thin]
+  "
+>
+  <ProductFilters
+    categories={categories}
+    filters={filters}
+    onFilterChange={handleFilterChange}
+    onReset={handleResetFilters}
+  />
+</aside>
 
           {/* PRODUCT GRID */}
 
