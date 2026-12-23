@@ -92,37 +92,51 @@ const initializeChatSocket = (httpServer) => {
     }
 
     // Join a conversation only after checking ownership/role.
-    socket.on('chat:join', async (conversationId, callback) => {
-      try {
-        const conversation = await Conversation.findById(conversationId);
+    socket.on('chat:join', async (payload, callback) => {
+  try {
+    const conversationId =
+      typeof payload === 'string'
+        ? payload
+        : payload?.conversationId;
 
-        if (!conversation) {
-          return callback?.({
-            success: false,
-            message: 'Conversation not found.',
-          });
-        }
+    if (!conversationId) {
+      return callback?.({
+        success: false,
+        message: 'Conversation ID is required.',
+      });
+    }
 
-        if (
-          role !== 'admin' &&
-          conversation.customer.toString() !== userId
-        ) {
-          return callback?.({
-            success: false,
-            message: 'Access denied.',
-          });
-        }
+    const conversation = await Conversation.findById(conversationId);
 
-        socket.join(`conversation:${conversationId}`);
+    if (!conversation) {
+      return callback?.({
+        success: false,
+        message: 'Conversation not found.',
+      });
+    }
 
-        callback?.({ success: true });
-      } catch {
-        callback?.({
-          success: false,
-          message: 'Unable to join conversation.',
-        });
-      }
+    if (
+      role !== 'admin' &&
+      conversation.customer.toString() !== userId
+    ) {
+      return callback?.({
+        success: false,
+        message: 'Access denied.',
+      });
+    }
+
+    socket.join(`conversation:${conversationId}`);
+
+    callback?.({ success: true });
+  } catch (error) {
+    console.error('Chat join error:', error.message);
+
+    callback?.({
+      success: false,
+      message: 'Unable to join conversation.',
     });
+  }
+});
 
     // Send and persist a message.
     socket.on('chat:send', async (payload, callback) => {
@@ -222,58 +236,72 @@ const initializeChatSocket = (httpServer) => {
     });
 
     // Mark messages as read.
-    socket.on('chat:read', async (conversationId, callback) => {
-      try {
-        const conversation = await Conversation.findById(conversationId);
+    socket.on('chat:read', async (payload, callback) => {
+  try {
+    const conversationId =
+      typeof payload === 'string'
+        ? payload
+        : payload?.conversationId;
 
-        if (
-          !conversation ||
-          (role !== 'admin' &&
-            conversation.customer.toString() !== userId)
-        ) {
-          return callback?.({
-            success: false,
-            message: 'Access denied.',
-          });
-        }
+    if (!conversationId) {
+      return callback?.({
+        success: false,
+        message: 'Conversation ID is required.',
+      });
+    }
 
-        const senderRole = role === 'admin' ? 'customer' : 'admin';
+    const conversation = await Conversation.findById(conversationId);
 
-        await Message.updateMany(
-          {
-            conversation: conversationId,
-            senderRole,
-            readAt: null,
-          },
-          {
-            $set: { readAt: new Date() },
-          }
-        );
+    if (
+      !conversation ||
+      (role !== 'admin' &&
+        conversation.customer.toString() !== userId)
+    ) {
+      return callback?.({
+        success: false,
+        message: 'Access denied.',
+      });
+    }
 
-        if (role === 'admin') {
-          conversation.unreadForAdmin = 0;
-        } else {
-          conversation.unreadForCustomer = 0;
-        }
+    const senderRole = role === 'admin' ? 'customer' : 'admin';
 
-        await conversation.save();
-
-        io.to(`conversation:${conversationId}`).emit(
-          'chat:messages-read',
-          {
-            conversationId,
-            readerRole: role,
-          }
-        );
-
-        callback?.({ success: true });
-      } catch {
-        callback?.({
-          success: false,
-          message: 'Unable to mark messages as read.',
-        });
+    await Message.updateMany(
+      {
+        conversation: conversationId,
+        senderRole,
+        readAt: null,
+      },
+      {
+        $set: { readAt: new Date() },
       }
+    );
+
+    if (role === 'admin') {
+      conversation.unreadForAdmin = 0;
+    } else {
+      conversation.unreadForCustomer = 0;
+    }
+
+    await conversation.save();
+
+    io.to(`conversation:${conversationId}`).emit(
+      'chat:messages-read',
+      {
+        conversationId,
+        readerRole: role,
+      }
+    );
+
+    callback?.({ success: true });
+  } catch (error) {
+    console.error('Chat read error:', error.message);
+
+    callback?.({
+      success: false,
+      message: 'Unable to mark messages as read.',
     });
+  }
+});
 
     // Typing indicator.
     socket.on('chat:typing', async (payload) => {
