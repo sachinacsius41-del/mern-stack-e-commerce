@@ -979,58 +979,74 @@ function Home() {
           PREMIUM SERVICE STRIP
       ========================================== */}
 
-      <section className="border-b border-[#e6ded3] bg-[#f7f3ed]">
-        <div className="mx-auto grid max-w-[1400px] grid-cols-1 px-5 sm:grid-cols-3 sm:px-8 lg:px-14">
-          {[
-            {
-              icon: Truck,
-              title: 'Delivery',
-              detail: 'Shipping on your orders',
-            },
-            {
-              icon: ShieldCheck,
-              title: 'Secure shopping',
-              detail: 'A trusted shopping experience',
-            },
-            {
-              icon: RefreshCw,
-              title: 'Customer assistance',
-              detail: "We're here to help",
-            },
-          ].map((item, index) => {
-            const Icon = item.icon;
+     <section className="border-b border-[#e6ded3] bg-[#f7f3ed]">
+  <div className="mx-auto grid max-w-[1400px] grid-cols-1 gap-3 px-5 py-5 sm:grid-cols-3 sm:gap-0 sm:px-8 sm:py-0 lg:px-14">
+    {[
+      {
+        icon: Truck,
+        title: 'Delivery',
+        detail: 'Shipping on your orders',
+      },
+      {
+        icon: ShieldCheck,
+        title: 'Secure shopping',
+        detail: 'A trusted shopping experience',
+      },
+      {
+        icon: RefreshCw,
+        title: 'Customer assistance',
+        detail: "We're here to help",
+      },
+    ].map((item, index) => {
+      const Icon = item.icon;
 
-            return (
-              <div
-                key={item.title}
-                className={`flex items-center justify-center gap-4 py-5 sm:py-7 ${
-                  index > 0
-                    ? 'border-t border-[#e4dcd1] sm:border-l sm:border-t-0'
-                    : ''
-                }`}
-              >
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#d8c4ab] bg-[#f0e7da]">
-                  <Icon
-                    size={21}
-                    strokeWidth={1.4}
-                    className="text-[#946a42]"
-                  />
-                </div>
+      return (
+        <div
+          key={item.title}
+          className={`
+            mx-auto flex w-full max-w-[360px] items-center gap-4
+            rounded-2xl border border-[#e4d8c9]
+            bg-[#fffcf7] px-5 py-4
+            text-left
+            shadow-[0_3px_12px_rgba(64,45,25,0.06)]
+            transition-all duration-300
+            hover:border-[#c5a580]
+            hover:shadow-[0_5px_18px_rgba(64,45,25,0.10)]
 
-                <div>
-                  <p className="text-sm font-semibold text-[#302a24]">
-                    {item.title}
-                  </p>
+            sm:max-w-none sm:justify-center
+            sm:rounded-none sm:border-0
+            sm:bg-transparent sm:px-3 sm:py-7
+            sm:shadow-none sm:hover:shadow-none
 
-                  <p className="mt-1 text-xs text-[#786e63]">
-                    {item.detail}
-                  </p>
-                </div>
-              </div>
-            );
-          })}
+            ${
+              index > 0
+                ? 'sm:border-l sm:border-[#e4dcd1]'
+                : ''
+            }
+          `}
+        >
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#d8c4ab] bg-[#f0e7da]">
+            <Icon
+              size={21}
+              strokeWidth={1.5}
+              className="text-[#946a42]"
+            />
+          </div>
+
+          <div className="min-w-0 text-left">
+            <p className="text-sm font-semibold text-[#302a24]">
+              {item.title}
+            </p>
+
+            <p className="mt-1 text-xs leading-relaxed text-[#786e63]">
+              {item.detail}
+            </p>
+          </div>
         </div>
-      </section>
+      );
+    })}
+  </div>
+</section>
 
       {/* ==========================================
           SHOP BY CATEGORY
