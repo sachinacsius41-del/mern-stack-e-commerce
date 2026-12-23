@@ -236,7 +236,7 @@ const Navbar = () => {
       </header>
 
       {/* Navbar Spacer */}
-      <div className="h-[125px]" aria-hidden="true" />
+      <div className="h-[90px]" aria-hidden="true" />
 
       {/* Existing Mobile Menu */}
       <MobileMenu
