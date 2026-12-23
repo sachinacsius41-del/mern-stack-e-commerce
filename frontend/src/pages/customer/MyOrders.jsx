@@ -1,18 +1,19 @@
-
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
+
 import {
   Package,
-  ArrowUpRight,
   ShoppingBag,
+  ArrowUpRight,
+  ArrowRight,
   Truck,
   Clock3,
   CheckCircle2,
   XCircle,
   Receipt,
-  ArrowRight,
-  Sparkles,
+  RefreshCw,
+  ShoppingCart,
 } from 'lucide-react';
 
 import api from '../../store/api/apiSlice';
@@ -31,57 +32,60 @@ const getBannerList = (response) => {
   return [];
 };
 
-const getBannerImage = (banner) => {
-  const image = banner?.image;
-
-  if (typeof image === 'string') return image;
-  if (typeof image?.url === 'string') return image.url;
-  if (typeof banner?.imageUrl === 'string') return banner.imageUrl;
+const getImage = (image) => {
+  if (typeof image === 'string') return image.trim();
+  if (typeof image?.url === 'string') return image.url.trim();
 
   return '';
 };
 
-function getStatus(status) {
-  const value = String(status || 'Pending').toLowerCase();
+const getStatus = (status) => {
+  const value = String(status || 'pending')
+    .toLowerCase()
+    .trim();
+
+  const label = value
+    .replaceAll('_', ' ')
+    .replace(/\b\w/g, (char) => char.toUpperCase());
 
   if (['delivered', 'completed'].includes(value)) {
     return {
-      label: status,
+      label,
       icon: CheckCircle2,
-      style: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+      style: 'border-emerald-200 bg-emerald-50 text-emerald-700',
     };
   }
 
   if (['cancelled', 'canceled', 'failed'].includes(value)) {
     return {
-      label: status,
+      label,
       icon: XCircle,
-      style: 'bg-red-50 text-red-700 border-red-200',
+      style: 'border-red-200 bg-red-50 text-red-700',
     };
   }
 
   if (['shipped', 'out_for_delivery'].includes(value)) {
     return {
-      label: String(status).replaceAll('_', ' '),
+      label,
       icon: Truck,
-      style: 'bg-blue-50 text-blue-700 border-blue-200',
+      style: 'border-blue-200 bg-blue-50 text-blue-700',
     };
   }
 
   if (['processing', 'confirmed', 'packed'].includes(value)) {
     return {
-      label: status,
+      label,
       icon: Package,
-      style: 'bg-[#f3eee7] text-[#94683f] border-[#e5d5c2]',
+      style: 'border-[#e5d5c2] bg-[#f5eee5] text-[#855b38]',
     };
   }
 
   return {
-    label: status,
+    label,
     icon: Clock3,
-    style: 'bg-amber-50 text-amber-700 border-amber-200',
+    style: 'border-amber-200 bg-amber-50 text-amber-800',
   };
-}
+};
 
 function MyOrders() {
   const dispatch = useDispatch();
@@ -93,6 +97,9 @@ function MyOrders() {
   } = useSelector((state) => state.orders);
 
   const [banner, setBanner] = useState(null);
+  const [bannerFailed, setBannerFailed] = useState(false);
+
+  const orderList = Array.isArray(orders) ? orders : [];
 
   const loadBanner = useCallback(async () => {
     try {
@@ -100,13 +107,11 @@ function MyOrders() {
         params: { position: 'orders' },
       });
 
-      const banners = getBannerList(response);
-
-      const activeBanners = banners
+      const banners = getBannerList(response)
         .filter(
           (item) =>
             item?.isActive !== false &&
-            getBannerImage(item).trim()
+            (getImage(item.image) || getImage(item.imageUrl))
         )
         .sort(
           (a, b) =>
@@ -114,7 +119,8 @@ function MyOrders() {
             Number(b.sortOrder || 0)
         );
 
-      setBanner(activeBanners[0] || null);
+      setBanner(banners[0] || null);
+      setBannerFailed(false);
     } catch (err) {
       console.error('Unable to load orders banner:', err);
       setBanner(null);
@@ -134,10 +140,15 @@ function MyOrders() {
     };
 
     window.addEventListener('focus', handleFocus);
-    document.addEventListener('visibilitychange', handleVisibility);
+
+    document.addEventListener(
+      'visibilitychange',
+      handleVisibility
+    );
 
     return () => {
       window.removeEventListener('focus', handleFocus);
+
       document.removeEventListener(
         'visibilitychange',
         handleVisibility
@@ -145,284 +156,318 @@ function MyOrders() {
     };
   }, [dispatch, loadBanner]);
 
-  const bannerImage = getBannerImage(banner);
+  const bannerImage =
+    getImage(banner?.image) || getImage(banner?.imageUrl);
 
-  const bannerTitle = banner?.title || 'My Orders';
-  const bannerSubtitle =
-    banner?.subtitle ||
-    'Every purchase tells a story. View your order history, follow deliveries and revisit your favourite selections.';
+  const mobileImage = getImage(banner?.mobileImage);
 
   return (
-    <main className="min-h-screen overflow-hidden bg-[#faf9f6] text-[#25231f]">
+    <main className="min-h-screen bg-[#f7f5f1] text-[#191816]">
+      <div className="mx-auto max-w-[1440px] px-4 pb-12 pt-5 sm:px-8 lg:px-10 lg:pb-16">
 
-      {/* DYNAMIC ORDERS BANNER */}
-      <section className="px-5 pt-8 sm:px-8 lg:px-10">
-        <div className="relative mx-auto flex min-h-[340px] max-w-[1420px] items-center overflow-hidden rounded-2xl border border-[#e8e2d9] bg-[#25231f] shadow-[0_15px_45px_rgba(37,35,31,0.08)] sm:min-h-[410px] lg:min-h-[470px]">
+        {/* Premium dynamic banner */}
+        <section className="relative isolate overflow-hidden rounded-[24px] border border-[#e4dbcf] bg-[#29231f] shadow-[0_8px_28px_rgba(41,35,31,0.08)]">
 
-          {bannerImage && (
-            <picture className="absolute inset-0">
-              {banner?.mobileImage && (
+          {bannerImage && !bannerFailed && (
+            <picture className="absolute inset-0 -z-20">
+              {mobileImage && (
                 <source
-                  media="(max-width: 640px)"
-                  srcSet={
-                    typeof banner.mobileImage === 'string'
-                      ? banner.mobileImage
-                      : banner.mobileImage?.url
-                  }
+                  media="(max-width: 767px)"
+                  srcSet={mobileImage}
                 />
               )}
 
               <img
                 src={bannerImage}
-                alt={bannerTitle}
+                alt=""
                 className="h-full w-full object-cover"
-                onError={(event) => {
-                  event.currentTarget.style.display = 'none';
-                }}
+                onError={() => setBannerFailed(true)}
               />
             </picture>
           )}
 
-          <div className="absolute inset-0 bg-gradient-to-r from-[#17130f]/90 via-[#17130f]/65 to-[#17130f]/20" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#17130f]/45 via-transparent to-[#17130f]/10" />
+          <div className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-r from-[#191816] via-[#29231f]/85 to-[#40342e]/45" />
 
-          <div className="pointer-events-none absolute inset-4 rounded-xl border border-white/15 sm:inset-6" />
+          <div className="pointer-events-none absolute inset-3 rounded-[17px] border border-[#d8b58d]/20" />
 
-          <div className="relative z-10 w-full px-7 py-16 sm:px-12 lg:px-20">
-            <div className="max-w-3xl text-white">
-              <p className="mb-6 flex items-center gap-4 text-[10px] font-semibold tracking-[0.4em] text-[#d2b28e]">
-                <span className="h-px w-10 bg-[#d2b28e]" />
-                YOUR MAISON EXPERIENCE
-              </p>
+          <div className="relative flex min-h-[180px] items-center px-8 py-9 sm:min-h-[210px] sm:px-14">
+            <div className="max-w-xl">
+              <div className="flex items-center gap-3">
+                <span className="h-px w-8 bg-[#d8b58d]" />
 
-              <h1 className="font-serif text-5xl font-light leading-tight tracking-tight sm:text-6xl lg:text-7xl">
-                {bannerTitle}
-                <span className="text-[#c49a70]">.</span>
+                <span className="text-[10px] font-semibold tracking-[0.25em] text-[#d8b58d]">
+                  MAISON / CUSTOMER ACCOUNT
+                </span>
+              </div>
+
+              <h1 className="mt-4 font-serif text-4xl font-normal leading-tight text-white sm:text-5xl">
+                {banner?.title || 'My Orders'}
               </h1>
 
-              <p className="mt-6 max-w-xl text-sm leading-8 text-white/75 sm:text-base">
-                {bannerSubtitle}
+              <p className="mt-3 max-w-md text-sm leading-6 text-white/80">
+                {banner?.subtitle ||
+                  'View your purchase history and track your orders.'}
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* Orders content */}
+        <section className="mx-auto mt-8 max-w-[1050px] sm:mt-10">
+
+          {/* Section heading */}
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-[10px] font-semibold tracking-[0.24em] text-[#a37547]">
+                PURCHASE HISTORY
               </p>
 
-              <div className="mt-9 flex items-center gap-3 text-[10px] tracking-[0.25em] text-white/60">
-                <ShoppingBag size={19} strokeWidth={1.5} />
-                YOUR PURCHASE HISTORY
-              </div>
+              <h2 className="mt-2 font-serif text-3xl font-normal text-[#191816] sm:text-4xl">
+                Your Orders
+              </h2>
+
+              {!loading && !error && (
+                <p className="mt-2 text-sm text-[#817b73]">
+                  {orderList.length}{' '}
+                  {orderList.length === 1 ? 'order' : 'orders'}
+                </p>
+              )}
             </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ORDERS CONTENT */}
-      <section className="mx-auto max-w-5xl px-5 py-14 md:py-20">
-
-        <div className="mb-9 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="mb-3 text-[10px] font-semibold tracking-[0.3em] text-[#a37547]">
-              ORDER MANAGEMENT
-            </p>
-
-            <h2 className="font-serif text-3xl font-light md:text-4xl">
-              Your purchases
-            </h2>
-          </div>
-
-          <Link
-            to="/shop"
-            className="group inline-flex items-center gap-2 border border-[#25231f] px-5 py-3 text-[10px] font-bold tracking-[0.18em] transition-all duration-300 hover:border-[#a37547] hover:bg-[#a37547] hover:text-white"
-          >
-            CONTINUE SHOPPING
-            <ArrowUpRight size={16} strokeWidth={2.5} />
-          </Link>
-        </div>
-
-        {/* LOADING */}
-        {loading && (
-          <div className="flex min-h-64 flex-col items-center justify-center border border-[#e8e2d9] bg-white">
-            <div className="h-10 w-10 animate-spin rounded-full border-[3px] border-[#e8e2d9] border-t-[#a37547]" />
-
-            <p className="mt-5 text-xs font-semibold tracking-[0.2em] text-[#a37547]">
-              LOADING YOUR ORDERS
-            </p>
-
-            <p className="mt-2 text-xs text-[#999188]">
-              Please wait a moment...
-            </p>
-          </div>
-        )}
-
-        {/* ERROR */}
-        {!loading && error && (
-          <div className="border border-red-200 bg-red-50 p-7 text-center">
-            <XCircle
-              size={30}
-              className="mx-auto text-red-600"
-              strokeWidth={2.5}
-            />
-
-            <p className="mt-4 text-sm font-semibold text-red-700">
-              Unable to load your orders
-            </p>
-
-            <p className="mt-2 text-xs text-red-600">{error}</p>
-
-            <button
-              type="button"
-              onClick={() => dispatch(fetchMyOrders())}
-              className="mt-5 bg-[#25231f] px-6 py-3 text-[10px] font-bold tracking-[0.2em] text-white transition hover:bg-[#a37547]"
-            >
-              TRY AGAIN
-            </button>
-          </div>
-        )}
-
-        {/* EMPTY STATE */}
-        {!loading && !error && orders.length === 0 && (
-          <div className="border border-[#e8e2d9] bg-white px-6 py-16 text-center shadow-[0_12px_40px_rgba(37,35,31,0.03)] md:py-20">
-            <div className="mx-auto flex h-20 w-20 items-center justify-center bg-[#f3eee7] text-[#a37547]">
-              <Package size={38} strokeWidth={2.5} />
-            </div>
-
-            <p className="mt-8 text-[10px] font-semibold tracking-[0.35em] text-[#a37547]">
-              YOUR JOURNEY STARTS HERE
-            </p>
-
-            <h3 className="mt-4 font-serif text-3xl font-light md:text-4xl">
-              Nothing here just yet.
-            </h3>
-
-            <p className="mx-auto mt-4 max-w-md text-sm leading-7 text-[#8b847a]">
-              You haven't placed any orders yet. Explore our collection
-              and find something you'll love.
-            </p>
 
             <Link
               to="/shop"
-              className="group mt-9 inline-flex items-center gap-4 bg-[#25231f] px-8 py-5 text-[10px] font-bold tracking-[0.22em] text-white transition-all duration-300 hover:-translate-y-1 hover:bg-[#a37547] hover:shadow-[0_12px_25px_rgba(163,117,71,0.23)]"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#d9cbbb] bg-white px-5 py-3 text-sm font-semibold no-underline shadow-sm transition hover:border-[#a37547] hover:bg-[#f5eee5]"
+              style={{ color: '#40342e' }}
             >
-              EXPLORE THE COLLECTION
-              <ArrowRight size={17} strokeWidth={2.5} />
+              <span style={{ color: '#40342e' }}>
+                Continue Shopping
+              </span>
+
+              <ArrowUpRight
+                size={17}
+                style={{ color: '#a37547' }}
+              />
             </Link>
-
-            <p className="mt-9 font-serif text-2xl italic text-[#a37547]">
-              MAISON
-            </p>
           </div>
-        )}
 
-        {/* ORDER LIST */}
-        {!loading && !error && orders.length > 0 && (
-          <div className="space-y-5">
-            {orders.map((order) => {
-              const status = getStatus(
-                order.orderStatus || order.status || 'Pending'
-              );
+          {/* Loading */}
+          {loading && (
+            <div className="flex min-h-[240px] flex-col items-center justify-center rounded-[22px] border border-[#e9e4dc] bg-white p-8 shadow-sm">
+              <RefreshCw
+                size={26}
+                className="animate-spin text-[#a37547]"
+              />
 
-              const StatusIcon = status.icon;
+              <p className="mt-4 text-sm font-medium text-[#40342e]">
+                Loading your orders...
+              </p>
+            </div>
+          )}
 
-              return (
+          {/* Error */}
+          {!loading && error && (
+            <div className="rounded-[22px] border border-[#e9e4dc] bg-white p-8 text-center shadow-sm">
+              <XCircle
+                size={32}
+                className="mx-auto text-red-600"
+              />
+
+              <h3 className="mt-4 font-serif text-2xl">
+                Unable to load orders
+              </h3>
+
+              <p className="mt-2 text-sm text-[#817b73]">
+                {typeof error === 'string'
+                  ? error
+                  : 'Please try again in a moment.'}
+              </p>
+
+              <button
+                type="button"
+                onClick={() => dispatch(fetchMyOrders())}
+                className="mt-5 inline-flex items-center gap-2 rounded-xl px-6 py-3 text-sm font-semibold transition hover:opacity-90"
+                style={{
+                  backgroundColor: '#191816',
+                  color: '#ffffff',
+                }}
+              >
+                <RefreshCw size={16} />
+                Try Again
+              </button>
+            </div>
+          )}
+
+          {/* Empty state */}
+          {!loading && !error && orderList.length === 0 && (
+            <div className="relative overflow-hidden rounded-[24px] border border-[#e5ded4] bg-white shadow-[0_8px_30px_rgba(41,35,31,0.045)]">
+
+              <div className="h-[3px] bg-gradient-to-r from-[#e9ddce] via-[#a37547] to-[#e9ddce]" />
+
+              <div className="flex flex-col items-center px-6 py-10 text-center sm:py-12">
+
+                <div className="flex h-[76px] w-[76px] items-center justify-center rounded-[22px] border border-[#e9ddce] bg-gradient-to-br from-[#faf5ed] to-[#eddfce] text-[#a37547] shadow-[0_5px_15px_rgba(163,117,71,0.1)]">
+                  <ShoppingBag size={34} strokeWidth={1.5} />
+                </div>
+
+                <p className="mt-5 text-[10px] font-semibold tracking-[0.22em] text-[#a37547]">
+                  YOUR MAISON JOURNEY
+                </p>
+
+                <h3 className="mt-2 font-serif text-3xl font-normal text-[#191816] sm:text-4xl">
+                  No orders yet
+                </h3>
+
+                <p className="mt-3 max-w-[380px] text-sm leading-6 text-[#817b73]">
+                  You haven't placed an order yet. Explore the
+                  MAISON collection and discover your next favourite.
+                </p>
+
                 <Link
-                  key={order._id}
-                  to={`/order/${order._id}`}
-                  className="group block border border-[#e8e2d9] bg-white p-5 shadow-[0_8px_30px_rgba(37,35,31,0.025)] transition-all duration-300 hover:-translate-y-1 hover:border-[#c7a17e] hover:shadow-[0_15px_40px_rgba(37,35,31,0.07)] md:p-7"
+                  to="/shop"
+                  className="group mt-6 inline-flex min-h-[48px] items-center justify-center gap-3 rounded-xl border border-[#191816] px-7 py-3.5 text-sm font-semibold no-underline shadow-[0_5px_14px_rgba(25,24,22,0.15)] transition duration-300 hover:-translate-y-0.5 hover:shadow-lg"
+                  style={{
+                    backgroundColor: '#191816',
+                    color: '#ffffff',
+                    WebkitTextFillColor: '#ffffff',
+                  }}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div className="flex items-center gap-4">
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center bg-[#f3eee7] text-[#a37547] transition-all duration-300 group-hover:bg-[#a37547] group-hover:text-white">
-                        <Receipt size={23} strokeWidth={2.7} />
+                  <ShoppingCart
+                    size={17}
+                    style={{ color: '#ffffff' }}
+                  />
+
+                  <span
+                    style={{
+                      color: '#ffffff',
+                      WebkitTextFillColor: '#ffffff',
+                    }}
+                  >
+                    Explore Collection
+                  </span>
+
+                  <ArrowRight
+                    size={17}
+                    className="transition-transform group-hover:translate-x-1"
+                    style={{ color: '#ffffff' }}
+                  />
+                </Link>
+
+              </div>
+            </div>
+          )}
+
+          {/* Order cards */}
+          {!loading && !error && orderList.length > 0 && (
+            <div className="space-y-4">
+              {orderList.map((order) => {
+                const orderId = order._id || order.id;
+
+                const status = getStatus(
+                  order.orderStatus || order.status
+                );
+
+                const StatusIcon = status.icon;
+
+                return (
+                  <article
+                    key={orderId}
+                    className="overflow-hidden rounded-[22px] border border-[#e9e4dc] bg-white shadow-[0_5px_20px_rgba(41,35,31,0.04)] transition hover:border-[#c6a47f] hover:shadow-[0_10px_30px_rgba(41,35,31,0.07)]"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#eee9e1] px-5 py-5 sm:px-7">
+
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#f5eee5] text-[#a37547]">
+                          <Receipt size={22} strokeWidth={1.7} />
+                        </div>
+
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-semibold tracking-[0.15em] text-[#91877c]">
+                            ORDER NUMBER
+                          </p>
+
+                          <p className="mt-1 break-all text-sm font-semibold text-[#29231f]">
+                            {order.orderNumber || orderId}
+                          </p>
+                        </div>
+                      </div>
+
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium ${status.style}`}
+                      >
+                        <StatusIcon size={15} />
+                        {status.label}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-5 px-5 py-5 sm:px-7">
+                      <div>
+                        <div className="flex items-center gap-2 text-[#a37547]">
+                          <Clock3 size={16} />
+
+                          <p className="text-[10px] font-semibold tracking-[0.14em]">
+                            ORDER DATE
+                          </p>
+                        </div>
+
+                        <p className="mt-2 text-sm font-medium text-[#29231f]">
+                          {formatDate(order.createdAt)}
+                        </p>
                       </div>
 
                       <div>
-                        <p className="text-[9px] font-semibold tracking-[0.2em] text-[#aaa197]">
-                          ORDER NUMBER
-                        </p>
+                        <div className="flex items-center gap-2 text-[#a37547]">
+                          <ShoppingBag size={16} />
 
-                        <p className="mt-1 break-all text-sm font-bold tracking-wide text-[#25231f]">
-                          {order.orderNumber || order._id}
+                          <p className="text-[10px] font-semibold tracking-[0.14em]">
+                            ORDER TOTAL
+                          </p>
+                        </div>
+
+                        <p className="mt-2 text-lg font-semibold text-[#191816]">
+                          {formatCurrency(order.totalAmount ?? 0)}
                         </p>
                       </div>
                     </div>
 
-                    <span
-                      className={`inline-flex items-center gap-2 border px-3 py-2 text-[9px] font-bold uppercase tracking-[0.12em] ${status.style}`}
-                    >
-                      <StatusIcon size={15} strokeWidth={2.7} />
-                      {status.label}
-                    </span>
-                  </div>
-
-                  <div className="my-6 h-px bg-[#eeeae3]" />
-
-                  <div className="grid gap-5 sm:grid-cols-3">
-                    <div>
-                      <div className="flex items-center gap-2 text-[#a37547]">
-                        <Clock3 size={17} strokeWidth={2.7} />
-                        <p className="text-[9px] font-bold tracking-[0.18em]">
-                          ORDER DATE
-                        </p>
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#eee9e1] bg-[#fcfaf7] px-5 py-4 sm:px-7">
+                      <div className="flex items-center gap-2 text-xs text-[#817b73]">
+                        <Package size={16} className="text-[#a37547]" />
+                        Order details
                       </div>
 
-                      <p className="mt-3 text-sm font-medium text-[#49443e]">
-                        {formatDate(order.createdAt)}
-                      </p>
+                      <Link
+                        to={`/order/${orderId}`}
+                        className="inline-flex items-center gap-2 rounded-lg border border-[#e1d4c4] bg-white px-4 py-2.5 text-sm font-semibold no-underline transition hover:bg-[#f5eee5]"
+                        style={{ color: '#855b38' }}
+                      >
+                        <span style={{ color: '#855b38' }}>
+                          View Order
+                        </span>
+
+                        <ArrowUpRight
+                          size={16}
+                          style={{ color: '#855b38' }}
+                        />
+                      </Link>
                     </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
 
-                    <div>
-                      <div className="flex items-center gap-2 text-[#a37547]">
-                        <ShoppingBag size={17} strokeWidth={2.7} />
-                        <p className="text-[9px] font-bold tracking-[0.18em]">
-                          ORDER TOTAL
-                        </p>
-                      </div>
+          {/* Brand footer */}
+          <div className="mt-8 flex items-center justify-center gap-3">
+            <span className="h-px w-8 bg-[#d8c8b5]" />
 
-                      <p className="mt-3 text-lg font-semibold text-[#25231f]">
-                        {formatCurrency(order.totalAmount)}
-                      </p>
-                    </div>
+            <p className="text-[10px] font-medium tracking-[0.2em] text-[#a37547]">
+              MAISON PREMIUM COLLECTION
+            </p>
 
-                    <div>
-                      <div className="flex items-center gap-2 text-[#a37547]">
-                        <Package size={17} strokeWidth={2.7} />
-                        <p className="text-[9px] font-bold tracking-[0.18em]">
-                          ORDER DETAILS
-                        </p>
-                      </div>
-
-                      <p className="mt-3 text-sm font-medium text-[#49443e]">
-                        View your purchase
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="mt-6 flex items-center justify-between border-t border-[#eeeae3] pt-5">
-                    <span className="text-[9px] font-semibold tracking-[0.2em] text-[#a39b91]">
-                      MAISON PREMIUM COLLECTION
-                    </span>
-
-                    <span className="inline-flex items-center gap-2 text-[10px] font-bold tracking-[0.16em] text-[#a37547] transition-all duration-300 group-hover:gap-4">
-                      VIEW ORDER
-                      <ArrowUpRight size={17} strokeWidth={2.7} />
-                    </span>
-                  </div>
-                </Link>
-              );
-            })}
+            <span className="h-px w-8 bg-[#d8c8b5]" />
           </div>
-        )}
-
-        {/* FOOTER NOTE */}
-        <div className="mt-12 flex items-center justify-center gap-3 text-center">
-          <Sparkles
-            size={17}
-            strokeWidth={2.5}
-            className="text-[#a37547]"
-          />
-
-          <p className="text-[9px] font-medium tracking-[0.2em] text-[#a39b91]">
-            THANK YOU FOR CHOOSING MAISON
-          </p>
-        </div>
-      </section>
+        </section>
+      </div>
     </main>
   );
 }

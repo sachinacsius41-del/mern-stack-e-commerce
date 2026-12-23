@@ -1,13 +1,15 @@
-
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
+
 import {
   Heart,
   ShoppingBag,
   Trash2,
   ArrowRight,
+  LoaderCircle,
+  RefreshCw,
 } from 'lucide-react';
 
 import {
@@ -46,10 +48,15 @@ function getBannerList(response) {
           : [];
 
   return banners
-    .filter((banner) => banner?.isActive !== false && getBannerImage(banner))
+    .filter(
+      (banner) =>
+        banner?.isActive !== false &&
+        getBannerImage(banner)
+    )
     .sort(
       (a, b) =>
-        (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0)
+        (Number(a.sortOrder) || 0) -
+        (Number(b.sortOrder) || 0)
     );
 }
 
@@ -59,18 +66,23 @@ function Wishlist() {
   const [removingId, setRemovingId] = useState(null);
   const [banner, setBanner] = useState(null);
 
-  const { items = [], loading, error } = useSelector(
-    (state) => state.wishlist
-  );
+  const {
+    items = [],
+    loading,
+    error,
+  } = useSelector((state) => state.wishlist);
 
-  // Fetch Wishlist Page banner
+  // Fetch dynamic wishlist banner.
   const fetchBanner = useCallback(async () => {
     try {
       const response = await api.get('/banners', {
-        params: { position: 'wishlist' },
+        params: {
+          position: 'wishlist',
+        },
       });
 
       const banners = getBannerList(response);
+
       setBanner(banners[0] || null);
     } catch (error) {
       console.error('Failed to fetch wishlist banner:', error);
@@ -85,7 +97,9 @@ function Wishlist() {
   useEffect(() => {
     fetchBanner();
 
-    const handleFocus = () => fetchBanner();
+    const handleFocus = () => {
+      fetchBanner();
+    };
 
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
@@ -94,147 +108,182 @@ function Wishlist() {
     };
 
     window.addEventListener('focus', handleFocus);
-    document.addEventListener('visibilitychange', handleVisibility);
+
+    document.addEventListener(
+      'visibilitychange',
+      handleVisibility
+    );
 
     return () => {
       window.removeEventListener('focus', handleFocus);
-      document.removeEventListener('visibilitychange', handleVisibility);
+
+      document.removeEventListener(
+        'visibilitychange',
+        handleVisibility
+      );
     };
   }, [fetchBanner]);
 
+  // Remove saved product.
   const handleRemove = async (productId) => {
     if (!productId || removingId) return;
 
     setRemovingId(productId);
 
     try {
-      await dispatch(removeWishlistItem(productId)).unwrap();
+      await dispatch(
+        removeWishlistItem(productId)
+      ).unwrap();
+
       toast.success('Removed from wishlist.');
     } catch (err) {
-      toast.error(err || 'Unable to remove item.');
+      const message =
+        typeof err === 'string'
+          ? err
+          : err?.message || 'Unable to remove item.';
+
+      toast.error(message);
     } finally {
       setRemovingId(null);
     }
   };
 
-  const products = items
+  // Support populated product objects and direct products.
+  const products = (Array.isArray(items) ? items : [])
     .map((item) =>
-      item.product && typeof item.product === 'object'
+      item?.product && typeof item.product === 'object'
         ? item.product
         : item
     )
     .filter((product) => product?._id);
 
   const bannerImage = getBannerImage(banner);
+
   const mobileImage = getBannerImage({
     image: banner?.mobileImage,
   });
 
+  const bannerTitle = banner?.title || 'My Wishlist';
+
+  const bannerSubtitle =
+    banner?.subtitle ||
+    'Your personal collection of favourite pieces, saved for whenever you are ready.';
+
+  const errorMessage =
+    typeof error === 'string'
+      ? error
+      : error?.message || 'Please try again.';
+
   return (
-    <main className="min-h-screen bg-[#f7f5f1] px-4 py-10 sm:px-8 sm:py-14 lg:px-16">
-      <div className="mx-auto max-w-7xl">
+    <main className="min-h-screen bg-[#f7f5f1] text-[#191816]">
+      <div className="mx-auto max-w-[1440px] px-4 pb-14 pt-7 sm:px-8 lg:px-10 lg:pb-20">
 
         {/* Dynamic Wishlist Banner */}
-        <section className="relative mb-9 min-h-[220px] overflow-hidden rounded-2xl border border-[#e9e4dc] bg-[#25231f] shadow-[0_15px_45px_rgba(41,35,31,0.08)] sm:mb-12 sm:min-h-[270px] md:min-h-[310px]">
+        <section className="relative mb-9 overflow-hidden rounded-2xl border border-[#e9e4dc] bg-[#25231f] shadow-[0_12px_35px_rgba(41,35,31,0.08)] sm:mb-12">
+
           {bannerImage && (
-            <>
-              {mobileImage ? (
-                <picture>
-                  <source
-                    media="(max-width: 767px)"
-                    srcSet={mobileImage}
-                  />
-                  <img
-                    src={bannerImage}
-                    alt={banner?.title || 'MAISON wishlist'}
-                    className="absolute inset-0 h-full w-full object-cover"
-                  />
-                </picture>
-              ) : (
-                <img
-                  src={bannerImage}
-                  alt={banner?.title || 'MAISON wishlist'}
-                  className="absolute inset-0 h-full w-full object-cover"
+            <picture className="absolute inset-0">
+              {mobileImage && (
+                <source
+                  media="(max-width: 767px)"
+                  srcSet={mobileImage}
                 />
               )}
-            </>
+
+              <img
+                src={bannerImage}
+                alt=""
+                className="h-full w-full object-cover"
+              />
+            </picture>
           )}
 
-          <div className="absolute inset-0 bg-gradient-to-r from-[#191816]/90 via-[#191816]/65 to-[#191816]/20" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#191816]/95 via-[#191816]/70 to-[#191816]/25" />
 
-          <div className="pointer-events-none absolute inset-3 rounded-xl border border-white/20" />
+          <div className="pointer-events-none absolute inset-3 rounded-xl border border-white/15" />
 
-          <div className="relative flex min-h-[220px] items-center px-7 py-10 sm:min-h-[270px] sm:px-12 md:min-h-[310px] md:px-14">
+          <div className="relative flex min-h-[190px] items-center px-7 py-10 sm:min-h-[230px] sm:px-12 lg:min-h-[260px] lg:px-16">
             <div className="max-w-xl text-white">
-              <p className="flex items-center gap-2 text-[9px] font-semibold tracking-[0.35em] text-[#d8b58d] sm:text-[10px]">
-                <Heart size={14} />
-                MAISON / YOUR PERSONAL COLLECTION
-              </p>
 
-              <h1 className="mt-4 font-serif text-3xl font-normal leading-tight sm:text-4xl md:text-5xl">
-                {banner?.title || 'My Wishlist'}
+              <div className="flex items-center gap-3">
+                <span className="h-px w-8 bg-[#d8b58d]" />
+
+                <p className="text-[10px] font-semibold tracking-[0.25em] text-[#d8b58d]">
+                  MAISON / PERSONAL COLLECTION
+                </p>
+              </div>
+
+              <h1 className="mt-4 font-serif text-4xl font-normal leading-tight sm:text-5xl">
+                {bannerTitle}
               </h1>
 
-              <p className="mt-3 max-w-md text-xs leading-6 text-white/75 sm:text-sm">
-                {banner?.subtitle ||
-                  'A collection of pieces you love. Keep your favourites close and find them whenever you are ready.'}
+              <p className="mt-3 max-w-md text-sm leading-6 text-white/80">
+                {bannerSubtitle}
               </p>
             </div>
           </div>
         </section>
 
-        {/* Page heading */}
-        <section className="mb-9 border-b border-[#e8e1d8] pb-7 sm:mb-12 sm:pb-9">
-          <div className="mb-3 flex items-center gap-2 text-[11px] font-semibold tracking-[0.24em] text-[#a37547]">
-            <Heart size={15} strokeWidth={1.8} />
-            <span>YOUR PERSONAL COLLECTION</span>
+        {/* Collection Heading */}
+        <section className="mb-7 flex flex-wrap items-center justify-between gap-4 border-b border-[#e5ddd2] pb-6">
+
+          <div>
+            <p className="mb-2 text-[10px] font-semibold tracking-[0.22em] text-[#a37547]">
+              SAVED COLLECTION
+            </p>
+
+            <h2 className="font-serif text-3xl font-normal text-[#191816] sm:text-4xl">
+              Your favourites
+            </h2>
           </div>
 
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div>
-              <h2 className="font-serif text-4xl tracking-tight text-[#191816] sm:text-5xl">
-                My Wishlist
-              </h2>
+          {!loading && !error && (
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#e5ddd2] bg-white px-4 py-2 text-xs font-medium text-[#766b60] shadow-sm">
+              <Heart
+                size={15}
+                className="text-[#a37547]"
+              />
 
-              <p className="mt-3 max-w-md text-sm leading-6 text-[#77716a]">
-                A collection of pieces you love. Keep your favourites close
-                and find them whenever you are ready.
-              </p>
-            </div>
-
-            <div className="inline-flex w-fit items-center gap-2 rounded-full border border-[#e5ddd2] bg-white px-4 py-2 text-xs font-medium text-[#766b60]">
-              <Heart size={14} className="text-[#a37547]" />
               {products.length}{' '}
               {products.length === 1 ? 'SAVED ITEM' : 'SAVED ITEMS'}
             </div>
-          </div>
+          )}
         </section>
 
-        {/* Loading */}
+        {/* Loading State */}
         {loading && (
-          <div className="flex min-h-[300px] flex-col items-center justify-center gap-4">
-            <div className="h-9 w-9 animate-spin rounded-full border-2 border-[#e5ddd2] border-t-[#a37547]" />
+          <div
+            role="status"
+            className="flex min-h-[300px] flex-col items-center justify-center gap-4 rounded-2xl border border-[#e9e4dc] bg-white"
+          >
+            <LoaderCircle
+              size={32}
+              className="animate-spin text-[#a37547]"
+            />
 
-            <p className="text-xs tracking-[0.15em] text-[#82796f]">
+            <p className="text-xs font-semibold tracking-[0.15em] text-[#817970]">
               LOADING YOUR COLLECTION
             </p>
           </div>
         )}
 
-        {/* Error */}
+        {/* Error State */}
         {!loading && error && (
-          <div className="mx-auto flex max-w-lg flex-col items-center rounded-2xl border border-[#eadfd8] bg-white px-6 py-14 text-center shadow-[0_12px_40px_rgba(25,24,22,0.04)]">
-            <Heart
-              size={34}
-              strokeWidth={1.3}
-              className="text-[#a37547]"
-            />
+          <div
+            role="alert"
+            className="mx-auto flex max-w-xl flex-col items-center rounded-2xl border border-[#e9e4dc] bg-white px-6 py-14 text-center shadow-[0_10px_35px_rgba(25,24,22,0.04)]"
+          >
+            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#f5f0e9] text-[#a37547]">
+              <RefreshCw size={27} />
+            </div>
 
-            <h2 className="mt-5 font-serif text-2xl text-[#191816]">
+            <h2 className="mt-5 font-serif text-3xl text-[#191816]">
               Something went wrong
             </h2>
 
-            <p className="mt-2 text-sm text-[#817970]">{error}</p>
+            <p className="mt-3 text-sm leading-6 text-[#817970]">
+              {errorMessage}
+            </p>
 
             <button
               type="button"
@@ -247,14 +296,16 @@ function Wishlist() {
           </div>
         )}
 
-        {/* Empty wishlist */}
+        {/* Empty Wishlist */}
         {!loading && !error && products.length === 0 && (
-          <div className="mx-auto flex max-w-xl flex-col items-center rounded-2xl border border-[#e9e2d9] bg-white px-6 py-16 text-center shadow-[0_12px_40px_rgba(25,24,22,0.035)] sm:py-20">
-            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-[#f5f0e9]">
-              <ShoppingBag
-                size={32}
-                strokeWidth={1.3}
-                className="text-[#a37547]"
+          <section className="relative overflow-hidden rounded-2xl border border-[#e9e4dc] bg-white px-6 py-14 text-center shadow-[0_10px_35px_rgba(25,24,22,0.04)] sm:py-20">
+
+            <div className="pointer-events-none absolute left-1/2 top-0 h-px w-32 -translate-x-1/2 bg-gradient-to-r from-transparent via-[#a37547] to-transparent" />
+
+            <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full border border-[#e9ddce] bg-gradient-to-br from-[#faf6f0] to-[#efe3d4] text-[#a37547] shadow-sm">
+              <Heart
+                size={34}
+                strokeWidth={1.4}
               />
             </div>
 
@@ -262,13 +313,13 @@ function Wishlist() {
               YOUR COLLECTION AWAITS
             </p>
 
-            <h2 className="mt-3 font-serif text-3xl text-[#191816]">
+            <h2 className="mt-3 font-serif text-3xl font-normal text-[#191816] sm:text-4xl">
               Your wishlist is empty
             </h2>
 
-            <p className="mt-3 max-w-sm text-sm leading-6 text-[#817970]">
-              Discover thoughtfully selected pieces and save the ones
-              that speak to your style.
+            <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[#817970]">
+              Discover thoughtfully selected pieces and save
+              the ones you love to your personal collection.
             </p>
 
             <Link
@@ -278,19 +329,36 @@ function Wishlist() {
               EXPLORE COLLECTION
               <ArrowRight size={16} />
             </Link>
-          </div>
+          </section>
         )}
 
-        {/* Wishlist products */}
+        {/* Wishlist Products */}
         {!loading && !error && products.length > 0 && (
-          <div className="grid grid-cols-2 gap-x-4 gap-y-9 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4 lg:gap-x-7 lg:gap-y-12">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4 lg:gap-x-7">
+
             {products.map((product) => {
-              const imageUrl = getProductImage(product, FALLBACK_IMAGE);
-              const isRemoving = removingId === product._id;
+              const imageUrl = getProductImage(
+                product,
+                FALLBACK_IMAGE
+              );
+
+              const isRemoving =
+                removingId === product._id;
+
+              const hasDiscount =
+                product.salePrice != null &&
+                product.price != null &&
+                Number(product.salePrice) <
+                  Number(product.price);
 
               return (
-                <article key={product._id} className="group min-w-0">
-                  <div className="relative overflow-hidden rounded-xl border border-[#e9e3da] bg-[#f0ede7]">
+                <article
+                  key={product._id}
+                  className="group min-w-0"
+                >
+                  {/* Product Image */}
+                  <div className="relative overflow-hidden rounded-xl border border-[#e9e3da] bg-[#f0ede7] shadow-[0_5px_20px_rgba(25,24,22,0.04)] transition-all duration-300 group-hover:border-[#c7a17e] group-hover:shadow-[0_10px_30px_rgba(25,24,22,0.08)]">
+
                     <Link
                       to={`/product/${product._id}`}
                       aria-label={`View ${product.name}`}
@@ -298,59 +366,95 @@ function Wishlist() {
                     >
                       <img
                         src={imageUrl}
-                        alt={product.images?.[0]?.alt || product.name}
+                        alt={
+                          product.images?.[0]?.alt ||
+                          product.name ||
+                          'Wishlist product'
+                        }
                         loading="lazy"
                         className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
                         onError={(event) => {
-                          event.currentTarget.onerror = null;
-                          event.currentTarget.src = FALLBACK_IMAGE;
+                          const image = event.currentTarget;
+
+                          if (
+                            image.getAttribute('src') !==
+                            FALLBACK_IMAGE
+                          ) {
+                            image.src = FALLBACK_IMAGE;
+                          }
                         }}
                       />
                     </Link>
 
+                    {/* Remove Button */}
                     <button
                       type="button"
-                      onClick={() => handleRemove(product._id)}
-                      disabled={isRemoving}
+                      onClick={() =>
+                        handleRemove(product._id)
+                      }
+                      disabled={Boolean(removingId)}
                       aria-label={`Remove ${product.name} from wishlist`}
                       title="Remove from wishlist"
                       className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full border border-[#eee9e2] !bg-white !text-[#a34d45] shadow-md transition-all duration-300 hover:!bg-[#a34d45] hover:!text-white disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {isRemoving ? (
-                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#a34d45]/30 border-t-[#a34d45]" />
+                        <LoaderCircle
+                          size={17}
+                          className="animate-spin"
+                        />
                       ) : (
-                        <Trash2 size={16} strokeWidth={1.8} />
+                        <Trash2
+                          size={16}
+                          strokeWidth={1.8}
+                        />
                       )}
                     </button>
                   </div>
 
-                  <div className="px-0.5">
+                  {/* Product Information */}
+                  <div className="px-0.5 pt-4">
                     <Link
                       to={`/product/${product._id}`}
                       className="block"
                     >
-                      <h2 className="mt-4 line-clamp-2 text-sm font-medium leading-5 text-[#24221f] transition-colors duration-300 group-hover:text-[#a37547]">
+                      <h3 className="line-clamp-2 text-sm font-medium leading-5 text-[#24221f] transition-colors duration-300 group-hover:text-[#a37547]">
                         {product.name}
-                      </h2>
+                      </h3>
                     </Link>
 
-                    <p className="mt-2 text-sm font-semibold text-[#191816]">
-                      {formatCurrency(product.salePrice ?? product.price)}
-                    </p>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-semibold text-[#191816]">
+                        {formatCurrency(
+                          hasDiscount
+                            ? product.salePrice
+                            : product.price
+                        )}
+                      </p>
 
-                    {product.salePrice != null &&
-                      product.price != null &&
-                      Number(product.salePrice) < Number(product.price) && (
-                        <p className="mt-1 text-xs text-[#9b938a] line-through">
+                      {hasDiscount && (
+                        <p className="text-xs text-[#9b938a] line-through">
                           {formatCurrency(product.price)}
                         </p>
                       )}
+                    </div>
                   </div>
                 </article>
               );
             })}
           </div>
         )}
+
+        {/* Brand Footer */}
+        <div className="mt-12 flex items-center justify-center gap-3">
+          <span className="h-px w-8 bg-[#d8c7b5]" />
+
+          <p className="text-center text-[9px] font-medium tracking-[0.2em] text-[#a37547]">
+            MAISON / PREMIUM COLLECTION
+          </p>
+
+          <span className="h-px w-8 bg-[#d8c7b5]" />
+        </div>
+
       </div>
     </main>
   );
