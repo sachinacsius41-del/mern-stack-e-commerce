@@ -3,16 +3,15 @@ import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   ArrowUpRight,
+  ArrowDown,
   ShoppingBag,
   Truck,
   ShieldCheck,
   RefreshCw,
   Sparkles,
-  MoveDown,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
-
 import { useDispatch, useSelector } from 'react-redux';
 import toast from 'react-hot-toast';
 
@@ -741,7 +740,7 @@ function Home() {
           HERO SLIDER — EXISTING DESIGN
       ========================================== */}
 
-      <section className="maison-premium-hero relative isolate flex min-h-[680px] h-[90svh] max-h-[1000px] items-center overflow-hidden bg-[#191816]">
+      <section className="maison-premium-hero relative isolate flex min-h-[580px] h-[85vh] max-h-[1000px] items-center overflow-hidden bg-[#191816]">
 
         {heroSlides.map((slide, index) => (
           <div
@@ -868,76 +867,113 @@ function Home() {
             </div>
           </div>
         </div>
+      {/* PREMIUM HERO NAVIGATION */}
+      <div className="absolute inset-x-0 bottom-6 z-20 px-[10%] sm:bottom-8 lg:bottom-12">
 
-        {heroSlides.length > 1 && (
-          <>
-            <div className="absolute bottom-8 right-8 z-20 flex items-center gap-3 sm:bottom-12 sm:right-14">
-              <button
-                type="button"
-                onClick={previousSlide}
-                aria-label="Previous slide"
-                className="group flex h-11 w-11 items-center justify-center rounded-full border border-white/35 !bg-white/10 !text-white backdrop-blur-md transition-all duration-300 hover:!border-[#c9a77e] hover:!bg-[#a37547] hover:!text-white"
-              >
-                <ChevronLeft size={19} />
-              </button>
+        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-4">
 
-              <button
-                type="button"
-                onClick={nextSlide}
-                aria-label="Next slide"
-                className="group flex h-11 w-11 items-center justify-center rounded-full border border-white/35 !bg-white/10 !text-white backdrop-blur-md transition-all duration-300 hover:!border-[#c9a77e] hover:!bg-[#a37547] hover:!text-white"
-              >
-                <ChevronRight size={19} />
-              </button>
+          {/* SLIDE INDICATORS */}
+          {heroSlides.length > 1 && (
+            <div className="flex items-center gap-4 sm:gap-5">
+
+              <div className="flex items-center gap-2">
+                {heroSlides.map((slide, index) => (
+                  <button
+                    key={slide.id || slide.image || index}
+                    type="button"
+                    onClick={() => setActiveSlide(index)}
+                    aria-label={`Go to slide ${index + 1}`}
+                    aria-current={
+                      activeSlide === index ? 'true' : undefined
+                    }
+                    className={`
+                      relative h-[3px] overflow-hidden rounded-full
+                      transition-all duration-500
+                      ${
+                        activeSlide === index
+                          ? 'w-10 !bg-[#c9a77e] sm:w-14'
+                          : 'w-5 !bg-white/30 hover:!bg-white/65 sm:w-7'
+                      }
+                    `}
+                  >
+                    {activeSlide === index && (
+                      <span className="maison-indicator-progress absolute inset-y-0 left-0 !bg-white/70" />
+                    )}
+                  </button>
+                ))}
+              </div>
+
+              {/* SLIDE COUNTER */}
+              <div className="flex items-center gap-1.5 border-l border-white/25 pl-4 text-xs font-medium tabular-nums tracking-[0.12em] sm:pl-5">
+                <span className="text-[#d6b58e]">
+                  {String(activeSlide + 1).padStart(2, '0')}
+                </span>
+
+                <span className="text-white/35">/</span>
+
+                <span className="text-white/70">
+                  {String(heroSlides.length).padStart(2, '0')}
+                </span>
+              </div>
             </div>
+          )}
 
-            <div className="absolute bottom-12 left-8 z-20 flex items-center gap-3 sm:left-14">
-              {heroSlides.map((slide, index) => (
+          {/* PREMIUM SCROLL + ARROWS */}
+          <div className="ml-auto flex items-center gap-4 sm:gap-6">
+
+          
+
+            {/* PREVIOUS / NEXT */}
+            {heroSlides.length > 1 && (
+              <div className="flex items-center gap-2 sm:gap-3">
+
                 <button
-                  key={slide.id || slide.image}
                   type="button"
-                  onClick={() => setActiveSlide(index)}
-                  aria-label={`Go to slide ${index + 1}`}
-                  aria-current={
-                    activeSlide === index ? 'true' : undefined
-                  }
-                  className={`relative h-[3px] overflow-hidden rounded-full transition-all duration-500 ${
-                    activeSlide === index
-                      ? 'w-12 !bg-[#d2b28e]'
-                      : 'w-5 !bg-white/35 hover:!bg-white/75'
-                  }`}
+                  onClick={previousSlide}
+                  aria-label="Previous slide"
+                  className="group flex h-10 w-10 items-center justify-center rounded-full border border-white/30 !bg-white/10 !text-white backdrop-blur-md transition-all duration-300 hover:!border-[#c9a77e] hover:!bg-[#a37547] sm:h-12 sm:w-12"
                 >
-                  {activeSlide === index && (
-                    <span className="maison-indicator-progress absolute inset-y-0 left-0 !bg-white/70" />
-                  )}
+                  <ChevronLeft
+                    size={20}
+                    strokeWidth={1.5}
+                    className="transition-transform duration-300 group-hover:-translate-x-0.5"
+                  />
                 </button>
-              ))}
 
-              <span className="ml-2 text-[10px] font-medium tracking-[0.2em] text-white/75">
-                {String(activeSlide + 1).padStart(2, '0')}
-                <span className="mx-1.5 text-white/35">/</span>
-                {String(heroSlides.length).padStart(2, '0')}
-              </span>
-            </div>
-          </>
-        )}
+                <button
+                  type="button"
+                  onClick={nextSlide}
+                  aria-label="Next slide"
+                  className="group flex h-10 w-10 items-center justify-center rounded-full border border-[#c9a77e]/60 !bg-[#a37547]/85 !text-white backdrop-blur-md transition-all duration-300 hover:!border-[#e1c7a8] hover:!bg-[#a37547] sm:h-12 sm:w-12"
+                >
+                  <ChevronRight
+                    size={20}
+                    strokeWidth={1.5}
+                    className="transition-transform duration-300 group-hover:translate-x-0.5"
+                  />
+                </button>
 
-        <div className="absolute bottom-28 right-14 z-10 hidden items-center gap-3 text-[9px] font-semibold tracking-[0.25em] text-white/65 lg:flex">
-          SCROLL TO DISCOVER
+              </div>
+            )}
 
-          <MoveDown
-            size={15}
-            className="animate-bounce text-[#c9a77e]"
-          />
+          </div>
         </div>
+      </div>
 
-        <div className="absolute bottom-0 left-0 z-20 h-[2px] w-full bg-white/10">
+      {/* BOTTOM SLIDE PROGRESS */}
+      {heroSlides.length > 1 && (
+        <div className="absolute bottom-0 left-0 z-20 h-[2px] w-full bg-white/15">
           <div
             key={activeSlide}
-            className="maison-hero-bottom-progress h-full bg-[#a37547]"
+            className="maison-hero-bottom-progress h-full bg-[#c9a77e]"
           />
         </div>
-      </section>
+      )}
+    </section>
+
+
+
+
 
       {/* ==========================================
           PREMIUM SERVICE STRIP

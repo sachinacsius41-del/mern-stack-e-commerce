@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -31,11 +30,16 @@ import {
 
 import bannerService from '../../services/bannerService';
 
+// Products displayed on each page
+const PRODUCTS_PER_PAGE = 8;
+
 function getImageUrl(value) {
   if (typeof value === 'string') return value;
+
   if (value && typeof value === 'object') {
     return value.url || value.secure_url || '';
   }
+
   return '';
 }
 
@@ -46,10 +50,8 @@ function getProductImage(product) {
     ? product.images
     : [];
 
-  const firstImage = images[0];
-
   return (
-    getImageUrl(firstImage) ||
+    getImageUrl(images[0]) ||
     getImageUrl(product.image) ||
     getImageUrl(product.imageUrl) ||
     getImageUrl(product.thumbnail) ||
@@ -95,6 +97,7 @@ function getCartProduct(item) {
 function mapMiniCartItem(item) {
   const product = getCartProduct(item);
   const productId = getCartProductId(item);
+
   const price = Number(
     item?.unitPrice ??
     item?.price ??
@@ -112,9 +115,22 @@ function mapMiniCartItem(item) {
     quantity: Number(item?.quantity || item?.qty || 1),
     stock: Math.max(
       1,
-      Number(product?.stock ?? product?.stockQuantity ?? item?.stock ?? 99),
+      Number(
+        product?.stock ??
+        product?.stockQuantity ??
+        item?.stock ??
+        99,
+      ),
     ),
   };
+}
+
+function getBannerImage(banner) {
+  return (
+    getImageUrl(banner?.image) ||
+    getImageUrl(banner?.imageUrl) ||
+    ''
+  );
 }
 
 function Shop() {
@@ -160,7 +176,6 @@ function Shop() {
   const [sort, setSort] = useState('newest');
   const [page, setPage] = useState(1);
 
-  // Mini cart keeps the complete cart, not only the last added product.
   const [miniCartItems, setMiniCartItems] = useState([]);
   const [addingProductId, setAddingProductId] = useState('');
   const [updatingMiniCartId, setUpdatingMiniCartId] = useState('');
@@ -193,11 +208,7 @@ function Shop() {
             banner &&
             banner.isActive !== false &&
             (!banner.position || banner.position === 'shop') &&
-            (
-              typeof banner.image === 'string'
-                ? banner.image.trim()
-                : banner.image?.url
-            ),
+            getBannerImage(banner),
         );
 
         if (isMounted) {
@@ -237,16 +248,16 @@ function Shop() {
     return () => window.clearInterval(interval);
   }, [banners.length]);
 
-  // Categories
+  // Load categories
   useEffect(() => {
     dispatch(fetchCategories());
   }, [dispatch]);
 
-  // Products
+  // Load products
   useEffect(() => {
     const params = {
       page,
-      limit: 12,
+      limit: PRODUCTS_PER_PAGE,
       search: debouncedSearch || undefined,
       category: filters.category || undefined,
       minPrice: filters.minPrice || undefined,
@@ -291,12 +302,13 @@ function Shop() {
     pagination?.total ?? products.length,
   );
 
+  // Pagination calculation
   const totalPages = Math.max(
     1,
     Number(
       pagination?.totalPages ||
       pagination?.pages ||
-      Math.ceil(totalProducts / 12) ||
+      Math.ceil(totalProducts / PRODUCTS_PER_PAGE) ||
       1,
     ),
   );
@@ -313,18 +325,6 @@ function Shop() {
     Boolean(filters.inStock);
 
   const currentBanner = banners[currentBannerIndex];
-
-  const getBannerImage = (banner) => {
-    if (typeof banner?.image === 'string') {
-      return banner.image;
-    }
-
-    if (banner?.image && typeof banner.image === 'object') {
-      return banner.image.url || '';
-    }
-
-    return banner?.imageUrl || '';
-  };
 
   const handleFilterChange = (nextFilters) => {
     setFilters(nextFilters);
@@ -353,7 +353,18 @@ function Shop() {
     setPage(1);
   };
 
-  // Add product and show every product currently in the cart.
+  const handlePageChange = (nextPage) => {
+    if (nextPage < 1 || nextPage > totalPages) return;
+
+    setPage(nextPage);
+
+    document.getElementById('shop-products')?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    });
+  };
+
+  // Add product to cart
   const handleAddToCart = async (product) => {
     if (!isAuthenticated) {
       toast.error('Please login to add products to your bag.');
@@ -393,8 +404,6 @@ function Shop() {
         .map(mapMiniCartItem)
         .filter((item) => item.productId);
 
-      // Keep the newly added product visible even if the cart response
-      // does not include populated product details yet.
       const addedItemExists = mappedItems.some(
         (item) => item.productId === productId,
       );
@@ -426,7 +435,7 @@ function Shop() {
     }
   };
 
-  // Update the quantity of the selected mini-cart item.
+  // Update mini-cart quantity
   const handleMiniCartQuantity = async (itemId, change) => {
     const selectedItem = miniCartItems.find(
       (item) => item.itemId === itemId,
@@ -468,28 +477,31 @@ function Shop() {
     }
   };
 
+  // Wishlist
   const handleWishlist = async (product) => {
     if (!isAuthenticated) {
       toast.error('Please login to use your wishlist.');
       return;
     }
 
-    try {
-      if (wishlistIds.includes(String(product._id))) {
-        await dispatch(
-          removeWishlistItem(product._id),
-        ).unwrap();
+    const productId = String(product?._id || product?.id || '');
 
+    if (!productId) return;
+
+    try {
+      if (wishlistIds.includes(productId)) {
+        await dispatch(removeWishlistItem(productId)).unwrap();
         toast.success('Removed from wishlist.');
       } else {
-        await dispatch(
-          addWishlistItem(product._id),
-        ).unwrap();
-
+        await dispatch(addWishlistItem(productId)).unwrap();
         toast.success('Added to wishlist.');
       }
     } catch (error) {
-      toast.error(error || 'Unable to update wishlist.');
+      toast.error(
+        typeof error === 'string'
+          ? error
+          : error?.message || 'Unable to update wishlist.',
+      );
     }
   };
 
@@ -507,12 +519,11 @@ function Shop() {
         {/* Premium Shop Banner */}
         {!bannerLoading && currentBanner && (
           <section className="relative mb-10 min-h-[340px] overflow-hidden rounded-2xl border border-[#e8e0d5] bg-[#29231f] shadow-[0_18px_50px_rgba(37,31,25,0.10)] sm:min-h-[410px] lg:min-h-[470px]">
-
             <img
               key={currentBanner._id || currentBannerIndex}
               src={getBannerImage(currentBanner)}
               alt={currentBanner.title || 'MAISON collection'}
-              className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-[7000ms] ease-out"
+              className="absolute inset-0 h-full w-full object-cover object-center"
               onError={(event) => {
                 event.currentTarget.style.display = 'none';
               }}
@@ -524,7 +535,6 @@ function Shop() {
             <div className="pointer-events-none absolute inset-3 rounded-xl border border-white/25 sm:inset-5" />
 
             <div className="relative z-10 flex min-h-[340px] flex-col justify-center px-8 py-16 text-white sm:min-h-[410px] sm:px-14 lg:min-h-[470px] lg:px-20">
-
               <div className="mb-7 flex items-center gap-3">
                 <span className="h-px w-9 bg-[#d0a77c]" />
 
@@ -632,7 +642,10 @@ function Shop() {
               {search && (
                 <button
                   type="button"
-                  onClick={() => setSearch('')}
+                  onClick={() => {
+                    setSearch('');
+                    setPage(1);
+                  }}
                   aria-label="Clear search"
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-[#968c80] hover:text-[#24211d]"
                 >
@@ -665,7 +678,6 @@ function Shop() {
 
         {/* Products and filters */}
         <div className="grid grid-cols-1 gap-7 lg:grid-cols-[230px_minmax(0,1fr)] lg:gap-9">
-
           <aside className="min-w-0">
             <div className="mb-4 flex items-center gap-2">
               <SlidersHorizontal
@@ -687,7 +699,7 @@ function Shop() {
             />
           </aside>
 
-          <main className="min-w-0">
+          <main id="shop-products" className="min-w-0 scroll-mt-24">
             <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-[#e9e3da] pb-5">
               <div>
                 <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#a37547]">
@@ -739,12 +751,13 @@ function Shop() {
               wishlistIds={wishlistIds}
             />
 
+            {/* Pagination section */}
             {!loading && products.length > 0 && totalPages > 1 && (
-              <div className="mt-12 border-t border-[#e9e3da] pt-7">
+              <div className="mt-10 border-t border-[#e9e3da] pt-6">
                 <Pagination
                   currentPage={page}
                   totalPages={totalPages}
-                  onPageChange={setPage}
+                  onPageChange={handlePageChange}
                 />
               </div>
             )}

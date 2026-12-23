@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -32,7 +31,11 @@ const Navbar = () => {
   const location = useLocation();
 
   const user = useSelector((state) => state.auth.user);
-  const cartItems = useSelector((state) => state.cart?.items || []);
+
+  const cartItems = useSelector(
+    (state) => state.cart?.items || []
+  );
+
   const wishlistItems = useSelector(
     (state) => state.wishlist?.items || []
   );
@@ -44,7 +47,6 @@ const Navbar = () => {
 
   const wishlistCount = wishlistItems.length;
 
-  // Navbar moves up when announcement bar scrolls away
   useEffect(() => {
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 20);
@@ -61,7 +63,6 @@ const Navbar = () => {
     };
   }, []);
 
-  // Close menus when route changes
   useEffect(() => {
     setSearchOpen(false);
     setMobileMenuOpen(false);
@@ -75,6 +76,7 @@ const Navbar = () => {
     if (!search) return;
 
     navigate(`/shop?search=${encodeURIComponent(search)}`);
+
     setSearchTerm('');
     setSearchOpen(false);
   };
@@ -84,15 +86,32 @@ const Navbar = () => {
 
   return (
     <>
-      {/* Floating Glass Navbar */}
+      {/* FLOATING NAVBAR */}
       <header
-        className={`maison-floating-navbar fixed left-1/2 z-50 w-[95%] max-w-[1440px] -translate-x-1/2 rounded-full border border-[#a37547]/15 bg-white/75 shadow-[0_8px_35px_rgba(25,24,22,0.09)] backdrop-blur-2xl transition-[top] duration-300 ease-in-out ${
-          isScrolled ? 'top-3' : 'top-[42px]'
-        }`}
+        className={`
+          maison-floating-navbar
+          fixed left-1/2 z-50
+          w-[95%] max-w-[1400px]
+          -translate-x-1/2
+          rounded-full
+          border border-[#a37547]/15
+          !bg-[#faf9f6]
+          shadow-[0_8px_35px_rgba(25,24,22,0.09)]
+          transition-[top] duration-300 ease-in-out
+          ${
+            isScrolled
+              ? 'top-3'
+              : 'top-[42px]'
+          }
+        `}
+        style={{
+          backdropFilter: 'none',
+          WebkitBackdropFilter: 'none',
+        }}
       >
         <div className="relative flex h-[66px] items-center justify-between px-4 sm:h-[72px] sm:px-6 lg:px-8">
 
-          {/* Logo */}
+          {/* LOGO */}
           <Link
             to="/"
             className="relative z-10 flex shrink-0 items-center gap-2"
@@ -103,7 +122,7 @@ const Navbar = () => {
             </span>
           </Link>
 
-          {/* Desktop Navigation */}
+          {/* DESKTOP NAVIGATION */}
           <nav className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-3 2xl:flex">
             {navLinks.map((link) => (
               <NavLink
@@ -122,10 +141,10 @@ const Navbar = () => {
             ))}
           </nav>
 
-          {/* Right Actions */}
+          {/* RIGHT ACTIONS */}
           <div className="relative z-10 ml-auto flex items-center gap-1 sm:gap-2">
 
-            {/* Search */}
+            {/* SEARCH */}
             <button
               type="button"
               onClick={() => {
@@ -143,7 +162,7 @@ const Navbar = () => {
               )}
             </button>
 
-            {/* Account */}
+            {/* ACCOUNT */}
             <Link
               to={user ? '/account' : '/login'}
               className={`${iconButtonClass} hidden sm:flex`}
@@ -152,7 +171,7 @@ const Navbar = () => {
               <UserRound size={18} strokeWidth={1.7} />
             </Link>
 
-            {/* Wishlist */}
+            {/* WISHLIST */}
             <Link
               to="/wishlist"
               className={`${iconButtonClass} hidden sm:flex`}
@@ -167,7 +186,7 @@ const Navbar = () => {
               )}
             </Link>
 
-            {/* Cart */}
+            {/* CART */}
             <Link
               to="/cart"
               className={`${iconButtonClass} hidden sm:flex`}
@@ -182,7 +201,7 @@ const Navbar = () => {
               )}
             </Link>
 
-            {/* Mobile Menu Toggle */}
+            {/* MOBILE MENU */}
             <button
               type="button"
               onClick={() => {
@@ -202,9 +221,9 @@ const Navbar = () => {
           </div>
         </div>
 
-        {/* Search Panel */}
+        {/* SEARCH PANEL */}
         {searchOpen && (
-          <div className="maison-pill-search absolute left-0 right-0 top-[calc(100%+12px)] rounded-2xl border border-[#a37547]/15 bg-white/90 p-4 shadow-[0_12px_35px_rgba(25,24,22,0.10)] backdrop-blur-2xl sm:p-5">
+          <div className="maison-pill-search absolute left-0 right-0 top-[calc(100%+12px)] rounded-2xl border border-[#a37547]/15 bg-[#fffdf9] p-4 shadow-[0_12px_35px_rgba(25,24,22,0.10)] sm:p-5">
             <form
               onSubmit={handleSearch}
               className="flex items-center gap-3"
@@ -235,10 +254,21 @@ const Navbar = () => {
         )}
       </header>
 
-      {/* Navbar Spacer */}
-      <div className="h-[90px]" aria-hidden="true" />
+{/* Dark background behind header */}
+<div
+  aria-hidden="true"
+  className="
+    pointer-events-none
+    relative
+    h-[90px] sm:h-[96px]
+    bg-gradient-to-r
+    from-[#191816]
+    via-[#40362d]
+    to-[#191816]
+  "
+/>
 
-      {/* Existing Mobile Menu */}
+      {/* MOBILE MENU */}
       <MobileMenu
         isOpen={mobileMenuOpen}
         onClose={() => setMobileMenuOpen(false)}

@@ -3,8 +3,9 @@ import {
   ArrowUpRight,
   ArrowRight,
   Mail,
-  MapPin,
+  MessageCircle,
 } from 'lucide-react';
+
 
 const exploreLinks = [
   { label: 'Home', to: '/' },
@@ -155,17 +156,17 @@ function Footer() {
       Contact our team
     </Link>
 
-    <Link
-      to="/contact"
-      className="flex min-h-[34px] items-center gap-2 whitespace-nowrap rounded-md border border-[#e5ded4] bg-[#f5f1ea] px-3 py-1.5 text-[12px] font-medium text-[#686158] transition-colors duration-300 hover:border-[#c9a77f] hover:bg-[#eee5d9] hover:text-[#8d623b]"
-    >
-      <MapPin
-        size={14}
-        strokeWidth={1.5}
-        className="shrink-0 text-[#a37547]"
-      />
-      Contact & Support
-    </Link>
+  <Link
+  to="/chat"
+  className="flex min-h-[34px] items-center gap-2 whitespace-nowrap rounded-md border border-[#e5ded4] bg-[#f5f1ea] px-3 py-1.5 text-[12px] font-medium text-[#686158] transition-colors duration-300 hover:border-[#c9a77f] hover:bg-[#eee5d9] hover:text-[#8d623b]"
+>
+  <MessageCircle
+    size={14}
+    strokeWidth={1.5}
+    className="shrink-0 text-[#a37547]"
+  />
+  Live Chat
+</Link>
 
     <Link
       to="/register"
