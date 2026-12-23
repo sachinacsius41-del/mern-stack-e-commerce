@@ -870,7 +870,7 @@ function Home() {
       {/* PREMIUM HERO NAVIGATION */}
       <div className="absolute inset-x-0 bottom-6 z-20 px-[10%] sm:bottom-8 lg:bottom-12">
 
-        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-4">
+        <div className="mx-auto flex w-full max-w-[1600px] items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6 lg:gap-4 lg:px-8 xl:px-10">
 
           {/* SLIDE INDICATORS */}
           {heroSlides.length > 1 && (

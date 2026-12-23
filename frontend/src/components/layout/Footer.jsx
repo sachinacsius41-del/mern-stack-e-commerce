@@ -3,7 +3,6 @@ import {
   ArrowUpRight,
   ArrowRight,
   Mail,
-  MessageCircle,
 } from 'lucide-react';
 
 
@@ -95,29 +94,56 @@ function Footer() {
                 Thoughtful essentials. Timeless design. A more considered
                 approach to everyday style.
               </p>
+{/* SOCIAL LINKS */}
+<div className="mt-6 flex flex-wrap items-center gap-3">
+  <a
+    href="https://www.instagram.com/"
+    target="_blank"
+    rel="noopener noreferrer"
+    aria-label="Instagram"
+    className="inline-flex min-h-[34px] items-center justify-center gap-2 whitespace-nowrap rounded-md border border-[#e5ded4] bg-[#f5f1ea] px-3 py-1.5 text-[12px] font-medium text-[#686158] transition-colors duration-300 hover:border-[#c9a77f] hover:bg-[#eee5d9] hover:text-[#8d623b]"
+  >
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="2" y="2" width="20" height="20" rx="5" />
+      <circle cx="12" cy="12" r="4" />
+      <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
+    </svg>
+    <span>Instagram</span>
+  </a>
 
-              {/* SOCIAL LINKS */}
-              <div className="mt-6 flex flex-wrap gap-3">
-                <a
-                  href="https://www.instagram.com/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Instagram"
-                  className="inline-flex min-h-10 items-center justify-center rounded-sm border border-[#ded5c9] bg-white/50 px-4 text-[9px] font-bold tracking-[0.13em] text-[#403a33] transition-all duration-300 hover:border-[#a37547] hover:bg-[#a37547] hover:text-white"
-                >
-                  INSTAGRAM
-                </a>
-
-                <a
-                  href="https://www.facebook.com/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Facebook"
-                  className="inline-flex min-h-10 items-center justify-center rounded-sm border border-[#ded5c9] bg-white/50 px-4 text-[9px] font-bold tracking-[0.13em] text-[#403a33] transition-all duration-300 hover:border-[#a37547] hover:bg-[#a37547] hover:text-white"
-                >
-                  FACEBOOK
-                </a>
-              </div>
+  <a
+    href="https://www.facebook.com/"
+    target="_blank"
+    rel="noopener noreferrer"
+    aria-label="Facebook"
+    className="inline-flex min-h-[34px] items-center justify-center gap-2 whitespace-nowrap rounded-md border border-[#e5ded4] bg-[#f5f1ea] px-3 py-1.5 text-[12px] font-medium text-[#686158] transition-colors duration-300 hover:border-[#c9a77f] hover:bg-[#eee5d9] hover:text-[#8d623b]"
+  >
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
+    </svg>
+    <span>Facebook</span>
+  </a>
+</div>
             </div>
 
             {/* EXPLORE */}
@@ -156,17 +182,6 @@ function Footer() {
       Contact our team
     </Link>
 
-  <Link
-  to="/chat"
-  className="flex min-h-[34px] items-center gap-2 whitespace-nowrap rounded-md border border-[#e5ded4] bg-[#f5f1ea] px-3 py-1.5 text-[12px] font-medium text-[#686158] transition-colors duration-300 hover:border-[#c9a77f] hover:bg-[#eee5d9] hover:text-[#8d623b]"
->
-  <MessageCircle
-    size={14}
-    strokeWidth={1.5}
-    className="shrink-0 text-[#a37547]"
-  />
-  Live Chat
-</Link>
 
     <Link
       to="/register"
