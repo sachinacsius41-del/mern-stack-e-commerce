@@ -9,6 +9,7 @@ import {
   ShoppingCart,
   Users,
   MessageSquare,
+  MessagesSquare,
   Image,
   Settings,
   BarChart3,
@@ -34,6 +35,7 @@ const navigation = [
   { label: 'Inventory', path: '/admin/inventory', icon: Boxes },
   { label: 'Orders', path: '/admin/orders', icon: ShoppingCart },
   { label: 'Customers', path: '/admin/customers', icon: Users },
+  { label: 'Live Chat', path: '/admin/chat', icon: MessagesSquare },
   { label: 'Reviews', path: '/admin/reviews', icon: MessageSquare },
   { label: 'Coupons', path: '/admin/coupons', icon: TicketPercent },
   { label: 'Banners', path: '/admin/banners', icon: Image },
@@ -66,7 +68,7 @@ function AdminLayout() {
 
   const avatar = (user?.name || 'Administrator').charAt(0).toUpperCase();
 
-  const ProfileAvatar = ({ size = 'h-10 w-10' }) => (
+  const ProfileAvatar = ({ size = 'h-10 w-10' }) =>
     user?.avatar ? (
       <img
         src={user.avatar}
@@ -74,15 +76,15 @@ function AdminLayout() {
         className={`${size} shrink-0 rounded-full border border-[#E8DCCE] object-cover`}
       />
     ) : (
-      <div className={`${size} flex shrink-0 items-center justify-center rounded-full border border-[#E8DCCE] bg-[#F7F1E9] text-sm font-semibold text-[#A37547]`}>
+      <div
+        className={`${size} flex shrink-0 items-center justify-center rounded-full border border-[#E8DCCE] bg-[#F7F1E9] text-sm font-semibold text-[#A37547]`}
+      >
         {avatar}
       </div>
-    )
-  );
+    );
 
   return (
     <div className="admin-shell min-h-screen bg-[#F7F6F3] text-[#29251F]">
-
       {sidebarOpen && (
         <button
           type="button"
@@ -146,9 +148,15 @@ function AdminLayout() {
                     <Icon
                       size={18}
                       strokeWidth={1.7}
-                      className={isActive ? 'text-[#A37547]' : 'text-[#9C948A] group-hover:text-[#A37547]'}
+                      className={
+                        isActive
+                          ? 'text-[#A37547]'
+                          : 'text-[#9C948A] group-hover:text-[#A37547]'
+                      }
                     />
+
                     <span>{label}</span>
+
                     <ChevronRight
                       size={14}
                       className={`ml-auto transition-all ${
@@ -187,9 +195,11 @@ function AdminLayout() {
               <p className="truncate text-[13px] font-semibold text-[#39332D] group-hover:text-[#A37547]">
                 {user?.name || 'Administrator'}
               </p>
+
               <p className="mt-1 truncate text-[10px] text-[#A0968B]">
                 {user?.email || 'Admin account'}
               </p>
+
               <p className="mt-1 text-[9px] font-semibold uppercase tracking-wider text-[#A37547]">
                 My Profile
               </p>
@@ -209,7 +219,6 @@ function AdminLayout() {
 
       {/* Main content */}
       <div className="min-h-screen lg:pl-[270px]">
-
         {/* Header */}
         <header className="admin-topbar sticky top-0 z-30 flex h-[76px] items-center justify-between border-b border-[#EAE5DE] bg-white/95 px-5 backdrop-blur-xl sm:px-8 lg:px-10">
           <div className="flex items-center gap-4">
@@ -226,6 +235,7 @@ function AdminLayout() {
               <p className="text-[9px] font-bold tracking-[0.22em] text-[#A37547]">
                 MAISON / ADMIN
               </p>
+
               <h1 className="mt-1 text-[13px] font-semibold tracking-wide text-[#39332D]">
                 Store Management
               </h1>
@@ -244,6 +254,7 @@ function AdminLayout() {
                 <p className="text-xs font-semibold text-[#39332D]">
                   {user?.name || 'Administrator'}
                 </p>
+
                 <p className="mt-1 text-[10px] text-[#A0968B]">
                   Store Administrator
                 </p>
@@ -253,7 +264,9 @@ function AdminLayout() {
 
               <ChevronDown
                 size={15}
-                className={`text-[#A0968B] transition ${profileOpen ? 'rotate-180' : ''}`}
+                className={`text-[#A0968B] transition ${
+                  profileOpen ? 'rotate-180' : ''
+                }`}
               />
             </button>
 
@@ -270,13 +283,16 @@ function AdminLayout() {
                   <div className="border-b border-[#EEEAE4] bg-[#FCFBF9] p-4">
                     <div className="flex items-center gap-3">
                       <ProfileAvatar size="h-12 w-12" />
+
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold text-[#39332D]">
                           {user?.name || 'Administrator'}
                         </p>
+
                         <p className="mt-1 truncate text-[11px] text-[#969087]">
                           {user?.email || ''}
                         </p>
+
                         <span className="mt-1 inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-[#A37547]">
                           <ShieldCheck size={11} />
                           Administrator

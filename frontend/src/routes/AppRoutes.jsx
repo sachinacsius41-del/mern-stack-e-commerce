@@ -40,6 +40,7 @@ import CustomerReviews from '../pages/customer/Reviews';
 
 // Admin dashboard pages
 import Dashboard from '../pages/admin/Dashboard';
+import Chat from '../pages/admin/Chat';
 import AdminProfile from '../pages/admin/AdminProfile';
 
 import Products from '../pages/admin/Products';
@@ -177,17 +178,23 @@ function AppRoutes() {
             element={<Navigate to="dashboard" replace />}
           />
 
-          {/* Dashboard */}
-          <Route
-            path="dashboard"
-            element={<Dashboard />}
-          />
+       {/* Dashboard */}
+<Route
+  path="dashboard"
+  element={<Dashboard />}
+/>
 
-          {/* Admin Profile */}
-          <Route
-            path="profile"
-            element={<AdminProfile />}
-          />
+{/* Live Chat */}
+<Route
+  path="chat"
+  element={<Chat />}
+/>
+
+{/* Admin Profile */}
+<Route
+  path="profile"
+  element={<AdminProfile />}
+/>
 
           {/* Products */}
           <Route
